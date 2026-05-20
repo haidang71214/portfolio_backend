@@ -46,7 +46,8 @@ export class RedisService implements OnModuleDestroy {
         if (data !== null && data !== undefined) {
            // Lấy xong thì GHI VÀO CON MASTER
            await this.redisMaster.set(key, JSON.stringify(data), 'EX', ttl);
-        }
+          // sau đó thì ở redis đã có cơ chế đồng bộ rồi.
+          }
         
         return data;
       } finally {

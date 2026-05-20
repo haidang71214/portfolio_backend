@@ -3,11 +3,13 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HashService } from '../hash/Hash.Service';
+import { RedisService } from '../redis/redis.service';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma : PrismaService,
     private readonly hasCode : HashService,
+    private readonly redisService : RedisService
   ){}
 public readonly userSafeSelect = {
    id: true,
@@ -19,6 +21,7 @@ public readonly userSafeSelect = {
       created_at: true,
   };
   async create(createUserDto: CreateUserDto) {
+    
   // nhớ mã hóa lại cái pass
     if(await this.prisma.users.findFirst({where:{email:createUserDto.email}}) ){
       throw new ConflictException("Email Already Exitst")
