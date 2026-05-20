@@ -3,8 +3,8 @@ import Redis from 'ioredis';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
-  private readonly redisMaster: Redis;
-  private readonly redisSlave: Redis;
+  public readonly redisMaster: Redis;
+  public readonly redisSlave: Redis;
   private pendingRequests = new Map<string, Promise<any>>();
 
    constructor() {

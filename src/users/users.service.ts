@@ -4,6 +4,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HashService } from '../hash/Hash.Service';
 import { RedisService } from '../redis/redis.service';
+import { RedisKeys } from '../utils/redis-key.until';
 
 @Injectable()
 export class UsersService {
@@ -21,7 +22,7 @@ public readonly userSafeSelect = {
       created_at: true,
   };
   async create(createUserDto: CreateUserDto) {
-    
+
   // nhớ mã hóa lại cái pass
     if(await this.prisma.users.findFirst({where:{email:createUserDto.email}}) ){
       throw new ConflictException("Email Already Exitst")
@@ -34,28 +35,42 @@ public readonly userSafeSelect = {
       major:createUserDto.major,
       username:createUserDto.username
     },select:this.userSafeSelect})
-    return res
+
+    // Warm-up cache cho user vừa tạo
+    await this.redisService.redisMaster.set(
+      RedisKeys.UserProfile(res.email),
+      JSON.stringify(res),
+      'EX',
+      3600
+    );
+    // Xóa cache danh sách tổng vì có thêm user mới
+    await this.redisService.redisMaster.del(RedisKeys.AllUser);
+    return res;
   }
 
    async findAll(){
-    const userList = await this.prisma.users.findMany({select:this.userSafeSelect});
-    // khi findmany, nên dùng cái này để nó 
+    const cacheKey = RedisKeys.AllUser;
+    return this.redisService.getOrSet(cacheKey,3000,async()=>{
+          const userList = await this.prisma.users.findMany({select:this.userSafeSelect});
     if(!userList)
       throw new NotFoundException("Yea, Not have user yet")
     return userList;
-    
+    })
   }
 
   async findOne(email: string) {
-  const user = await this.prisma.users.findUnique({
+  const cacheKey = RedisKeys.UserProfile(email);
+  return this.redisService.getOrSet(cacheKey,3000,async()=>{
+     const user = await this.prisma.users.findUnique({
     where: { email },
     select: this.userSafeSelect
   });
   
   if (!user) throw new NotFoundException("Không có user này đâu bé ơi");
   return user;
+  })
 }
-  // admin update
+  // 
   async updateUser(id: string, updateUserDto: UpdateUserDto) {
     const data: any = { ...updateUserDto };
     if (updateUserDto.avartar_url) {
@@ -76,6 +91,10 @@ public readonly userSafeSelect = {
       data,
       select: this.userSafeSelect
     });
+
+// 
+    await this.redisService.redisMaster.del(RedisKeys.UserProfile(res.email));
+    await this.redisService.redisMaster.del(RedisKeys.AllUser);
     return res;
   }
 

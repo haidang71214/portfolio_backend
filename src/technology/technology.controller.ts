@@ -10,11 +10,13 @@ import { RolesGuard } from '../auth/stratergy/role.guard';
 import { Roles } from '../auth/decorator/role.decorator';
 import { createAndUpdateImages } from './dto/create-technology.dto';
 import { CreateTechStackDto } from './dto/createTechStack';
+import { RedisService } from '../redis/redis.service';
 
 @Controller('technology')
 export class TechnologyController {
   constructor(private readonly technologyService: TechnologyService,
-    private readonly cloudynaryService : CloudUploadService
+    private readonly cloudynaryService : CloudUploadService,
+    private readonly redisService : RedisService
   ) {}
 
 // user, admin.
@@ -51,8 +53,8 @@ export class TechnologyController {
     }
     return this.technologyService.create(userId,createTechnologyDto);
   }
-
-  @Get('project/:userId')
+// get project theo userId
+  @Get('project/user/:userId')
   @HttpCode(200)
   findAll(
     @Param('userId') id:string

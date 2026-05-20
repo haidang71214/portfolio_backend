@@ -13,14 +13,15 @@ export class CreateUserDto {
    password!:string;
    @IsEnum(UserRole)
    @IsNotEmpty()
-   @ApiProperty()
+   @IsEnum(UserRole)
+   @ApiProperty({enum:UserRole})
    role!:UserRole;
    @ApiProperty({ type: 'string', format: 'binary',required:false })
    images?: any;
    @ApiHideProperty()
    avartar_url!: string;
    @IsEnum(UserMajor)
-   @ApiProperty()
+   @ApiProperty({enum:UserMajor})
    major!:UserMajor
    @IsString()
    @ApiProperty()

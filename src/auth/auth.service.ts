@@ -9,14 +9,19 @@ import { CreateRegisterDto } from './dto/RegisterDto';
 import { HashService } from '../hash/Hash.Service';
 import { Response } from 'express';
 import { ResetPasswordDto } from './dto/ResetPassDto';
+import { RedisService } from '../redis/redis.service';
+import { RedisKeys } from '../utils/redis-key.until';
+
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService,
-    private readonly jwtService : JwtService,
-private readonly keyService : KeyService,
- private readonly mailService : EmailService,
-     private readonly hash : HashService
-  ){}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
+    private readonly keyService: KeyService,
+    private readonly mailService: EmailService,
+    private readonly hash: HashService,
+    private readonly redisService: RedisService
+  ) {}
   // làm ở register,, login với reset pass.
   private readonly userSafeSelect = {
    id: true,
@@ -110,6 +115,7 @@ async forgotPassword(email: string) {
     const res = await this.prisma.users.update({where:{id:newUser.id },data:{
       pass:hehePas
     }})
+    await this.redisService.redisMaster.del(RedisKeys.UserProfile(res.email));
     const {pass,...results} = res;
     return{
       data:results,
@@ -129,9 +135,18 @@ async forgotPassword(email: string) {
       images_url: avatar_url, 
       role: "user"
     },select:this.userSafeSelect},)
-    return {
-      data
-    };
+    
+    // Warm-up cache cho user vừa đăng kí
+    await this.redisService.redisMaster.set(
+      RedisKeys.UserProfile(data.email),
+      JSON.stringify(data),
+      'EX',
+      3600
+    );
+    // Xóa cache danh sách tổng vì có thêm user mới
+    await this.redisService.redisMaster.del(RedisKeys.AllUser);
+
+    return { data };
     } 
 async extendToken(refreshToken: string, res: Response) {
   if (!refreshToken) return res.status(401).json({ message: "No refresh token" });
