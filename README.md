@@ -1,98 +1,280 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# 🗂️ Portfolio Backend API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A robust **NestJS** backend for a multi-major portfolio platform, supporting users across IT, Journalism, Economics, and Design domains. Features JWT authentication, theme marketplace, cloud media storage, and role-based access control.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## 🚀 Tech Stack
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Layer | Technology |
+|---|---|
+| Framework | [NestJS](https://nestjs.com/) v11 |
+| Language | TypeScript |
+| ORM | Prisma v7 |
+| Database | MySQL / MariaDB |
+| Cache | Redis (Master/Slave) |
+| Auth | JWT (RS256 – RSA key pair) |
+| File Storage | Cloudinary |
+| Email | Nodemailer (Gmail SMTP) |
+| Docs | Swagger / OpenAPI |
+| Container | Docker (multi-stage build) |
 
-## Project setup
+---
 
-```bash
-$ npm install
+## 📁 Project Structure
+
+```
+src/
+├── auth/           # JWT authentication, login, register, refresh token
+├── users/          # User profile management
+├── profile/        # Public portfolio profile
+├── projects/       # Projects with images & tech stack
+├── skills/         # Skills management
+├── experiences/    # Work experience
+├── certificates/   # Certifications
+├── technology/     # Tech stack catalog (admin)
+├── templates/      # Theme templates marketplace
+├── journalist/     # Journalist-specific: articles
+├── economics/      # Economics-specific: achievements & research
+├── cloudinary/     # File upload (images, PDFs)
+├── email/          # Email service (OTP, reset password)
+├── redis/          # Redis caching layer
+├── prisma/         # Prisma service
+├── hash/           # Password hashing utilities
+├── key/            # RSA key management
+└── shared/         # Shared guards, interceptors, decorators
 ```
 
-## Compile and run the project
+---
 
-```bash
-# development
-$ npm run start
+## 🗄️ Database Schema
 
-# watch mode
-$ npm run start:dev
+The database has the following core models:
 
-# production mode
-$ npm run start:prod
+- **`users`** – Accounts with roles (`admin` / `user`) and majors (`it`, `journalist`, `designer`, `economics`, `other`)
+- **`projects`** – Portfolio projects with images and tech stack links
+- **`skills`** – User skills with level and category
+- **`experiences`** – Work experience entries
+- **`certificates`** – Certifications with credential URLs
+- **`tech_stack`** – Global tech stack catalog
+- **`theme_templates`** – Purchasable portfolio themes
+- **`user_themes`** – Themes owned by a user
+- **`user_portfolios`** – Active portfolio configuration per user
+- **`transactions`** – Theme purchase transactions
+- **`journalist_articles`** – Articles for Journalist major users
+- **`business_achievements`** – Business achievements for Economics major users
+- **`economic_research`** – Research reports for Economics major users
+
+---
+
+## ⚙️ Environment Variables
+
+Create a `.env` file at the project root. **Never commit this file.**
+
+```env
+# Database
+DB_HOST=your_db_host
+DB_PORT=3306
+DB_USER=your_db_user
+DB_PASSWORD=your_db_password
+DB_NAME=PORTFOLIO
+DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/DB_NAME?allowPublicKeyRetrieval=true&useSSL=false"
+
+# JWT (RSA key pair paths)
+JWT_PRIVATE_KEY_PATH=keys/private.key
+JWT_PUBLIC_KEY_PATH=keys/public.key
+JWT_REFRESH_PRIVATE_KEY_PATH=keys/refresh_private.key
+JWT_REFRESH_PUBLIC_KEY_PATH=keys/refresh_public.key
+
+# Email (Gmail SMTP)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASS=your_app_password
+
+# Cloudinary
+COUDINARY_NAME=your_cloud_name
+COUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Redis
+DB_REDIS_MASTER=redis://:PASSWORD@HOST:6379
+DB_REDIS_SLAVE=redis://:PASSWORD@HOST:6380
 ```
 
-## Run tests
+---
+
+## 🔑 RSA Key Generation
+
+This project uses **RS256 asymmetric JWT** signing. Generate key pairs before running:
 
 ```bash
-# unit tests
-$ npm run test
+# Access token keys
+mkdir -p keys
+openssl genrsa -out keys/private.key 2048
+openssl rsa -in keys/private.key -pubout -out keys/public.key
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+# Refresh token keys
+openssl genrsa -out keys/refresh_private.key 2048
+openssl rsa -in keys/refresh_private.key -pubout -out keys/refresh_public.key
 ```
 
-## Deployment
+---
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## 🛠️ Getting Started
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Prerequisites
+
+- Node.js >= 22
+- MySQL / MariaDB instance
+- Redis instance
+- Cloudinary account
+
+### Installation
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Install dependencies
+npm install
+
+# Generate Prisma client
+npx prisma generate
+
+# Push schema to database (dev)
+npx prisma db push
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Running the App
 
-## Resources
+```bash
+# Development (watch mode)
+npm run start:dev
 
-Check out a few resources that may come in handy when working with NestJS:
+# Production
+npm run build
+npm run start:prod
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+The server will start on **http://localhost:3000**
 
-## Support
+---
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## 📖 API Documentation
 
-## Stay in touch
+Swagger UI is available at:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```
+http://localhost:3000/swagger
+```
 
-## License
+All protected endpoints require a **Bearer token** in the `Authorization` header.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+---
+
+## 🔐 Authentication Flow
+
+1. **Register** – `POST /auth/register`
+2. **Login** – `POST /auth/login` → returns `access_token` (cookie) + `refresh_token` (cookie)
+3. **Refresh** – `POST /auth/refresh` → rotates tokens using refresh token cookie
+4. **Logout** – `POST /auth/logout`
+5. **Forgot Password** – `POST /auth/forgot-password` → sends OTP via email
+6. **Reset Password** – `POST /auth/reset-password`
+
+---
+
+## 🐳 Docker
+
+### Build & Run
+
+```bash
+# Build image
+docker build -t portfolio-backend .
+
+# Run container
+docker run -p 3000:3000 --env-file .env portfolio-backend
+```
+
+### Docker Compose (recommended)
+
+```yaml
+version: '3.8'
+services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: mariadb:11
+    environment:
+      MYSQL_ROOT_PASSWORD: your_password
+      MYSQL_DATABASE: PORTFOLIO
+    ports:
+      - "3306:3306"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+```
+
+---
+
+## 🧪 Testing
+
+```bash
+# Unit tests
+npm run test
+
+# Watch mode
+npm run test:watch
+
+# Coverage report
+npm run test:cov
+
+# E2E tests
+npm run test:e2e
+```
+
+---
+
+## 📦 Scripts
+
+| Script | Description |
+|---|---|
+| `npm run start:dev` | Start in development (watch) mode |
+| `npm run start:prod` | Start production build |
+| `npm run build` | Compile TypeScript to `dist/` |
+| `npm run lint` | Run ESLint with auto-fix |
+| `npm run format` | Format code with Prettier |
+| `npm run test` | Run unit tests |
+| `npm run test:cov` | Run tests with coverage |
+
+---
+
+## 👥 User Roles & Majors
+
+### Roles
+| Role | Description |
+|---|---|
+| `admin` | Full access, manage templates & tech stacks |
+| `user` | Standard user, manage own portfolio |
+
+### Majors
+| Major | Extra Features |
+|---|---|
+| `it` | Projects, Skills, Tech Stack |
+| `journalist` | Articles with publisher & category |
+| `economics` | Business achievements & research reports |
+| `designer` | Projects with visual focus |
+| `other` | General portfolio |
+
+---
+
+## 📄 License
+
+UNLICENSED – Private project.
