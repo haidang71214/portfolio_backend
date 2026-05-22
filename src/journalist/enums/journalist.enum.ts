@@ -1,0 +1,33 @@
+export enum JournalistCategory {
+  POLITICS = 'politics',
+  ECONOMICS = 'economics',
+  SOCIETY = 'society',
+  CULTURE = 'culture',
+  TECHNOLOGY = 'technology',
+  EDUCATION = 'education',
+  HEALTH = 'health',
+  SPORTS = 'sports',
+  ENTERTAINMENT = 'entertainment',
+  ENVIRONMENT = 'environment',
+  SCIENCE = 'science',
+  INVESTIGATION = 'investigation',
+}
+
+export enum JournalistTag {
+  INVESTIGATION = 'investigation',
+  INTERVIEW = 'interview',
+  BREAKING_NEWS = 'breakingNews',
+  COMMENTARY = 'commentary',
+  REPORTAGE = 'reportage',
+  FEATURE = 'feature',
+  EDITORIAL = 'editorial',
+  PHOTOJOURNALISM = 'photojournalism',
+  COLUMN = 'column',
+  PROFILE = 'profile',
+  OPINION = 'opinion',
+  FACT_CHECK = 'factCheck',
+  ANALYSIS = 'analysis',
+  EXCLUSIVES = 'exclusives',
+  PODCAST = 'podcast',
+  VIDEO_REPORT = 'videoReport',
+}

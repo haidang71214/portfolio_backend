@@ -34,4 +34,17 @@ export const RedisKeys = {
   ExperiencesByUserId: (userId: string) => `user:${userId}:experiences`,
   ExperienceDetail: (expId: string) => `experience:detail:${expId}`,
 
+  // --- JOURNALIST ARTICLES ---
+  ArticlesByUserId: (userId: string) => `user:${userId}:articles`,
+  ArticleDetail: (articleId: string) => `article:detail:${articleId}`,
+
+  // --- ECONOMICS BUSINESS ACHIEVEMENTS ---
+  AchievementsByUserId: (userId: string) => `user:${userId}:achievements`,
+  AchievementDetail: (achievementId: string) => `achievement:detail:${achievementId}`,
+
+  // --- ECONOMICS RESEARCH REPORTS ---
+  ResearchByUserId: (userId: string) => `user:${userId}:research`,
+  ResearchDetail: (researchId: string) => `research:detail:${researchId}`,
 };
+
+

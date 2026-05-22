@@ -130,6 +130,7 @@ model theme_templates {
   stock_limit    Int?
   sales_count    Int      @default(0)
   is_active      Boolean  @default(true)
+  target_major   users_major
 
   portfolios     user_portfolios[]
   user_themes    user_themes[]
@@ -228,6 +229,7 @@ enum users_major {
   it
   journalist
   designer
+  economics
   other
 }
 

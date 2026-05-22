@@ -1,0 +1,45 @@
+export enum MetricUnit {
+  PERCENT = '%',
+  VND = 'VND',
+  USD = 'USD',
+  EUR = 'EUR',
+  BILLION_VND = 'Tỷ VNĐ',
+  MILLION_USD = 'Triệu USD',
+  PEOPLE = 'people',
+  CUSTOMERS = 'customers',
+  PROJECTS = 'projects',
+  PERCENTAGE_POINTS = 'bps',
+}
+
+export enum BusinessTag {
+  EXCEL = 'excel',
+  SAP = 'sap',
+  POWER_BI = 'powerBi',
+  TABLEAU = 'tableau',
+  SQL = 'sql',
+  PYTHON = 'python',
+  AGILE = 'agile',
+  SCRUM = 'scrum',
+  BUDGETING = 'budgeting',
+  FINANCIAL_MODELING = 'financialModeling',
+  FORECASTING = 'forecasting',
+  PROJECT_MANAGEMENT = 'projectManagement',
+  CONSULTING = 'consulting',
+  MARKET_ENTRY = 'marketEntry',
+  STRATEGY = 'strategy',
+}
+
+export enum ResearchTag {
+  MARKET_RESEARCH = 'marketResearch',
+  DATA_ANALYSIS = 'dataAnalysis',
+  MACROECONOMICS = 'macroeconomics',
+  MICROECONOMICS = 'microeconomics',
+  ECONOMETRICS = 'econometrics',
+  POLICY_ANALYSIS = 'policyAnalysis',
+  FINTECH = 'fintech',
+  INVESTMENT = 'investment',
+  TRADE = 'trade',
+  DEVELOPMENT = 'development',
+  INDUSTRY_REPORT = 'industryReport',
+  FEASIBILITY_STUDY = 'feasibilityStudy',
+}

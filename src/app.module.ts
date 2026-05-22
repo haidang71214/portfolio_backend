@@ -10,9 +10,12 @@ import { ConfigModule } from '@nestjs/config';
 import { ProfileModule } from './profile/profile.module';
 import { TechnologyModule } from './technology/technology.module';
 import { RedisModule } from './redis/redis.module';
+import { JournalistModule } from './journalist/journalist.module';
+import { EconomicsModule } from './economics/economics.module';
+import { TemplatesModule } from './templates/templates.module';
 
 @Module({
-  imports: [ConfigModule.forRoot(), AuthModule, EmailModule, UsersModule, CloudinaryModule, ProfileModule, TechnologyModule, RedisModule],
+  imports: [ConfigModule.forRoot(), AuthModule, EmailModule, UsersModule, CloudinaryModule, ProfileModule, TechnologyModule, RedisModule, JournalistModule, EconomicsModule, TemplatesModule],
   controllers: [AppController],
   providers: [AppService],
 })
