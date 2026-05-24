@@ -7,8 +7,19 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
   app.enableCors({
-   origin: ['http://localhost:8080', 'http://localhost:3000','http://103.57.223.234:4000'], 
-  credentials: true, // Cookie lên
+    origin: [
+      'http://localhost:8080',
+      'http://localhost:3000',
+      process.env.PUBLIC_VERCEL_DOMAIN
+        ? `https://${process.env.PUBLIC_VERCEL_DOMAIN}`
+        : '',
+      process.env.PUBLIC_VERCEL_DOMAIN2
+        ? `https://${process.env.PUBLIC_VERCEL_DOMAIN2}`
+        : '',
+    ].filter(Boolean),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
   // Cấu hình Swagger

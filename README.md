@@ -272,9 +272,3 @@ npm run test:e2e
 | `economics` | Business achievements & research reports |
 | `designer` | Projects with visual focus |
 | `other` | General portfolio |
-
----
-
-## 📄 License
-
-UNLICENSED – Private project.
