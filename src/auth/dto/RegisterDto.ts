@@ -6,6 +6,7 @@ export enum UserMajor {
   IT = 'it',
   JOURNALIST = 'journalist',
   DESIGNER = 'designer',
+  ECONOMICS = 'economics',
   OTHER = 'other',
 }
 
@@ -34,8 +35,7 @@ export class CreateRegisterDto {
   @ApiProperty()
   pass!: string;
 
-  @IsEnum(UserMajor, { message: 'Ngành nghề phải là: it, journalist, designer hoặc other' })
-  
+  @IsEnum(UserMajor, { message: 'Ngành nghề phải là: it, journalist, designer, economics hoặc other' })
   @IsNotEmpty()
   @ApiProperty({enum:UserMajor})
   major!: UserMajor;

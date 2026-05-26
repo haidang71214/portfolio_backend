@@ -145,8 +145,9 @@ async forgotPassword(email: string) {
     );
     // Xóa cache danh sách tổng vì có thêm user mới
     await this.redisService.redisMaster.del(RedisKeys.AllUser);
-
-    return { data };
+    console.log(data);
+    
+    return  data ;
     } 
 async extendToken(refreshToken: string, res: Response) {
   if (!refreshToken) return res.status(401).json({ message: "No refresh token" });
