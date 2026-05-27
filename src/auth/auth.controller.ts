@@ -90,4 +90,12 @@ async resetPassWord(
       return result 
   
   }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  @HttpCode(200)
+  async getMe(@Req() req) {
+    const { userId } = req.user;
+    return this.authService.getMe(userId);
+  }
 }

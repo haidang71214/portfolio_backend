@@ -149,6 +149,16 @@ async forgotPassword(email: string) {
     
     return  data ;
     } 
+  async getMe(userId: string) {
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: this.userSafeSelect,
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const { pass, ...result } = user;
+    return result;
+  }
+
 async extendToken(refreshToken: string, res: Response) {
   if (!refreshToken) return res.status(401).json({ message: "No refresh token" });
 
