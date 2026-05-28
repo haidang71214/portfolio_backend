@@ -6,6 +6,8 @@ services:
     container_name: portfolio_api
     restart: unless-stopped
     env_file: .env
+    volumes:
+      - ./keys:/app/keys
     networks:
       - portfolio_net
 
