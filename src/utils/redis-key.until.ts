@@ -45,6 +45,11 @@ export const RedisKeys = {
   // --- ECONOMICS RESEARCH REPORTS ---
   ResearchByUserId: (userId: string) => `user:${userId}:research`,
   ResearchDetail: (researchId: string) => `research:detail:${researchId}`,
+
+  // 5. Module Templates
+  AllTemplates: 'template:all',
+  TemplateDetail: (templateId: string) => `template:detail:${templateId}`,
+  OwnedTemplatesByUserId: (userId: string) => `user:${userId}:owned_templates`,
 };
 
 
