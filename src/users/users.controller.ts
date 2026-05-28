@@ -46,6 +46,27 @@ async create(@Body() createUserDto: CreateUserDto,
       const result = await this.usersService.findOne(id);
       return result
   }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Patch('me')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('images'))
+  async updateMe(
+    @Body() body:UpdateUserDto,
+    @Req() req,
+    @UploadedFile() file: Express.Multer.File 
+  ){
+     const { userId } = req.user;
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(file, "images");
+      body.avartar_url = res_images.secure_url;
+    }
+    // 3. Gọi service và truyền đủ 2 tham số
+    const result = await this.usersService.updateMyAccount(userId, body);
+    return result;
+  }
+
   // tương tự, nhma hình như ở đây có các trường thừa.
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard) // Thêm Guard vào đây
@@ -65,26 +86,6 @@ async create(@Body() createUserDto: CreateUserDto,
       body.avartar_url =  (await res_images).secure_url;
     }
     const result = await this.usersService.updateUser(id,body)
-    return result;
-  }
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  @HttpCode(200)
-  @Patch('me/:id')
-  @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('images'))
-  async updateMe(
-    @Body() body:UpdateUserDto,
-    @Req() req,
-    @UploadedFile() file: Express.Multer.File 
-  ){
-     const { userId } = req.user;
-    if (file) {
-      const res_images = await this.cloudynaryService.uploadImage(file, "images");
-      body.avartar_url = res_images.secure_url;
-    }
-    // 3. Gọi service và truyền đủ 2 tham số
-    const result = await this.usersService.updateMyAccount(userId, body);
     return result;
   }
 }

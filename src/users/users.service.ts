@@ -86,6 +86,10 @@ public readonly userSafeSelect = {
     delete data.password;
     // Xóa trường images nếu có (trường này dùng để upload file)
     delete data.images;
+    // Xóa trường role để đảm bảo không bị thay đổi vai trò qua endpoint PATCH
+    delete data.role;
+    // Xóa trường email để đảm bảo không bị thay đổi email qua endpoint PATCH
+    delete data.email;
     const res = await this.prisma.users.update({
       where: { id },
       data,

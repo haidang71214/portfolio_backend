@@ -21,10 +21,13 @@ export class ProfileService {
     });
   }
 
-  async findOne(id: string) {
-    const cacheKey = RedisKeys.PortfolioDetail(id);
+  async findOne(userId: string) {
+    const cacheKey = RedisKeys.PortfolioDetail(userId);
     return this.redisService.getOrSet(cacheKey, 3000, async () => {
-      const result = await this.prisma.user_portfolios.findUniqueOrThrow({ where: { id } });
+      const result = await this.prisma.user_portfolios.findUnique({ where: { user_id: userId } });
+      if (!result) {
+        throw new NotFoundException(`Portfolio for user "${userId}" not found`);
+      }
       return result;
     });
   }
@@ -57,7 +60,16 @@ export class ProfileService {
         throw new NotFoundException("Template không tồn tại hoặc chưa được kích hoạt");
       }
     }
-    const defaultThemeId = updateDto.theme_id || "default-theme-id"; 
+    let defaultThemeId = updateDto.theme_id;
+    if (!defaultThemeId) {
+      const firstActiveTheme = await this.prisma.theme_templates.findFirst({
+        where: { is_active: true }
+      });
+      if (!firstActiveTheme) {
+        throw new NotFoundException("Không có template nào được kích hoạt để dùng làm theme mặc định");
+      }
+      defaultThemeId = firstActiveTheme.id;
+    }
 
     const existingPortfolio = await this.prisma.user_portfolios.findUnique({
       where: { user_id: userId }
@@ -273,8 +285,8 @@ export class ProfileService {
         data: {
           name: dto.name,
           organization: dto.organization,
-          issue_date: dto.issue_date,
-          expiration_date: dto.expiration_date,
+          issue_date: dto.issue_date ? new Date(dto.issue_date) : null,
+          expiration_date: dto.expiration_date ? new Date(dto.expiration_date) : null,
           credential_id: dto.credential_id,
           credential_url: dto.credential_url,
           image_url: dto.image_url,
@@ -297,8 +309,8 @@ export class ProfileService {
         user_id, // Nhớ gán user_id vào nhé
         name: dto.name,
         organization: dto.organization,
-        issue_date: dto.issue_date,
-        expiration_date: dto.expiration_date,
+        issue_date: dto.issue_date ? new Date(dto.issue_date) : null,
+        expiration_date: dto.expiration_date ? new Date(dto.expiration_date) : null,
         credential_id: dto.credential_id,
         credential_url: dto.credential_url,
         image_url: dto.image_url,

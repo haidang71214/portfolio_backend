@@ -77,16 +77,28 @@ private readonly cloudinaryService : CloudUploadService
     return this.profileService.findOne(id);
   }
 // quản lí những thứ liên quan chung như skills, certtificate,experiences
+
+  // POST: Tạo mới skill (không cần id)
+  @Post('me/skills')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(201)
+  @ApiBearerAuth()
+  createMySkill(@Req() req, @Body() upsertSkillDto: UpsertSkillDto) {
+    const { userId } = req.user;
+    return this.profileService.upsertSkillUser(userId, upsertSkillDto, '');
+  }
+
+  // PATCH: Cập nhật skill theo id
   @Patch('me/skills/:id')
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
   @ApiBearerAuth()
-  upsertMySkill(@Req() req,
+  updateMySkill(@Req() req,
   @Body() upsertSkillDto: UpsertSkillDto,
-  @Param('id') id:string
+  @Param('id') id: string
 ) {
     const { userId } = req.user;
-    return this.profileService.upsertSkillUser(userId, upsertSkillDto,id);
+    return this.profileService.upsertSkillUser(userId, upsertSkillDto, id);
   }
   @Patch('manage/skills')
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -128,7 +140,7 @@ private readonly cloudinaryService : CloudUploadService
     return await this.profileService.getCertificateUser(id);
   }
   // detail cert
-  @Get('certificate/:id')
+  @Get('certificate/detail/:id')
   @HttpCode(200)
   async getDetailCertificate(
     @Param('id') id:string
@@ -147,7 +159,7 @@ private readonly cloudinaryService : CloudUploadService
     return await this.profileService.deleteCertificate(id)
   }
 // làm 2 cái
-  @Delete('certificacte/:id')
+  @Delete('certificate/:id')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(200)
@@ -251,7 +263,7 @@ private readonly cloudinaryService : CloudUploadService
  ){
   return await this.profileService.getExperienceUser(id);
  }
- @Get('/experience/:id')
+ @Get('experience/detail/:id')
  @HttpCode(200)
  async detailExp(
   @Param('id') id:string
