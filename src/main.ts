@@ -12,6 +12,7 @@ async function bootstrap() {
     origin: [
       'http://localhost:8080',
       'http://localhost:3000',
+      process.env.PUBLIC_VERCEL_DOMAIN_ADMIN,
       process.env.PUBLIC_VERCEL_DOMAIN
         ? `https://${process.env.PUBLIC_VERCEL_DOMAIN}`
         : '',
