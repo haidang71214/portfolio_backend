@@ -8,19 +8,17 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor() {
-       const adapter = new PrismaMariaDb({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT) || 8888,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  allowPublicKeyRetrieval: true, 
-});
-
+    const adapter = new PrismaMariaDb({
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT) || 8888,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      allowPublicKeyRetrieval: true,
+    });
 
     super({ adapter });
   }
-
 
   async onModuleInit() {
     await this.$connect();

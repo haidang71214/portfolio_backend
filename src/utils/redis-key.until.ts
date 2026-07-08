@@ -4,23 +4,23 @@ export const RedisKeys = {
   SystemConfig: 'system:config',
 
   // 2. Module Users
-  AllUser:'user:all',
+  AllUser: 'user:all',
   UserProfile: (userId: string) => `user:profile:${userId}`,
 
   // 3. Module Technology (Tech Stack & Projects)
   // --- TECH STACKS ---
-  AllTechStacks: 'tech_stack:all', 
-  TechStackDetail: (techId: string) => `tech_stack:detail:${techId}`, 
-  
+  AllTechStacks: 'tech_stack:all',
+  TechStackDetail: (techId: string) => `tech_stack:detail:${techId}`,
+
   // --- PROJECTS ---
-  ProjectDetail: (projectId: string) => `project:detail:${projectId}`, 
-  ProjectsByUserId: (userId: string) => `user:${userId}:project_list`, 
+  ProjectDetail: (projectId: string) => `project:detail:${projectId}`,
+  ProjectsByUserId: (userId: string) => `user:${userId}:project_list`,
 
   // 4. Module Profile (Portfolio, Skills, Certs, Experiences)
   // --- PORTFOLIOS ---
   AllPortfolios: 'portfolio:all',
   PortfolioDetail: (portfolioId: string) => `portfolio:detail:${portfolioId}`,
-  PortfolioByUserId: (userId: string) => `user:${userId}:portfolio`, 
+  PortfolioByUserId: (userId: string) => `user:${userId}:portfolio`,
 
   // --- SKILLS ---
   SkillsByUserId: (userId: string) => `user:${userId}:skills`,
@@ -40,16 +40,16 @@ export const RedisKeys = {
 
   // --- ECONOMICS BUSINESS ACHIEVEMENTS ---
   AchievementsByUserId: (userId: string) => `user:${userId}:achievements`,
-  AchievementDetail: (achievementId: string) => `achievement:detail:${achievementId}`,
+  AchievementDetail: (achievementId: string) =>
+    `achievement:detail:${achievementId}`,
 
   // --- ECONOMICS RESEARCH REPORTS ---
   ResearchByUserId: (userId: string) => `user:${userId}:research`,
   ResearchDetail: (researchId: string) => `research:detail:${researchId}`,
 
   // 5. Module Templates
+
   AllTemplates: 'template:all',
   TemplateDetail: (templateId: string) => `template:detail:${templateId}`,
   OwnedTemplatesByUserId: (userId: string) => `user:${userId}:owned_templates`,
 };
-
-
