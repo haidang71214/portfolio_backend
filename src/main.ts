@@ -1,26 +1,25 @@
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import * as cookieParser from 'cookie-parser'; // 1. Import cái này
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { CONFIGURATION } from './configurations';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(new ValidationPipe());
-  app.use(cookieParser());
   app.enableCors({
     origin: [
       'http://localhost:8080',
       'http://localhost:3000',
       'http://admin.localhost:3000',
-      process.env.PUBLIC_VERCEL_DOMAIN_ADMIN
-        ? `https://${process.env.PUBLIC_VERCEL_DOMAIN_ADMIN}`
+      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN
+        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN}`
         : '',
-      process.env.PUBLIC_VERCEL_DOMAIN
-        ? `https://${process.env.PUBLIC_VERCEL_DOMAIN}`
+      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN
+        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN}`
         : '',
-      process.env.PUBLIC_VERCEL_DOMAIN2
-        ? `https://${process.env.PUBLIC_VERCEL_DOMAIN2}`
+      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2
+        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2}`
         : '',
     ].filter(Boolean),
     credentials: true,
@@ -28,7 +27,6 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  // Cấu hình Swagger
   const config = new DocumentBuilder()
     .setTitle('Portfolio Backend API')
     .setDescription('Danh sách API cho hệ thống backend')
@@ -39,7 +37,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('swagger', app, document);
 
-  console.log(`App listen on 3000`);
-  await app.listen(8080);
+  const port = CONFIGURATION.APP_CONFIG.PORT;
+  Logger.log('Swagger on http://localhost:' + port + '/swagger');
+  await app.listen(port);
 }
 bootstrap();

@@ -1,110 +1,177 @@
-import { Controller, Get, Body, Patch, Param, UseGuards, Req, Query, BadRequestException, Delete, HttpCode, Put, UseInterceptors, UploadedFile, Post } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Body,
+  Patch,
+  Param,
+  Query,
+  BadRequestException,
+  Delete,
+  HttpCode,
+  UseInterceptors,
+  UploadedFile,
+  Post,
+} from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 import { ChangeThemeDto } from './dto/change-theme.dto';
 import { UpsertSkillDto } from './dto/upsert-skill.dto';
 
-import { JwtAuthGuard } from '../auth/stratergy/jwt.guard';
-import { RolesGuard } from '../auth/stratergy/role.guard';
-import { Roles } from '../auth/decorator/role.decorator';
-import { ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import { ApiConsumes } from '@nestjs/swagger';
 import { UpsertCertificateDto } from './dto/upsert-certificate.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { UpsertExperienceDto } from './dto/experience';
-// ở đây có 1 số cái sai chí mạng, đây là môi trường public nên không cần đến authen để get.
+import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
+import { Permission } from '@prisma/client';
 
 @Controller('profile')
 export class ProfileController {
-  constructor(private readonly profileService: ProfileService,
-private readonly cloudinaryService : CloudUploadService
+  constructor(
+    private readonly profileService: ProfileService,
+    private readonly cloudinaryService: CloudUploadService,
   ) {}
 
-
   @Get()
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_READ])
   @HttpCode(200)
-  findAll() {
-    return this.profileService.findAll();
+  async findAll() {
+    const result = await this.profileService.findAll();
+    return new ResponseDto({
+      data: result,
+      message: 'All profiles fetched successfully',
+      statusCode: 200,
+    });
   }
   @Patch('me/portfolio')
-  @UseGuards(JwtAuthGuard)
-   @ApiBearerAuth()
-   @HttpCode(200)
-  updateMyPortfolio(@Req() req, @Body() updateDto: UpdatePortfolioDto) {
-    const { userId } = req.user;
-    return this.profileService.upsertPortfolio(userId, updateDto);
+  @Authorization({ secured: true })
+  @HttpCode(200)
+  async updateMyPortfolio(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() updateDto: UpdatePortfolioDto,
+  ) {
+    const result = await this.profileService.upsertPortfolio(
+      userData.userId ?? '',
+      updateDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Personal portfolio updated successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('admin/portfolio/:userId')
-  @UseGuards(JwtAuthGuard,RolesGuard) 
-  @Roles('admin')
-   @ApiBearerAuth()
-   @HttpCode(200)
-  adminUpdateUserPortfolio(
-    @Param('userId') targetUserId: string, 
-    @Body() updateDto: UpdatePortfolioDto
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_UPDATE])
+  @HttpCode(200)
+  async adminUpdateUserPortfolio(
+    @Param('userId') targetUserId: string,
+    @Body() updateDto: UpdatePortfolioDto,
   ) {
-    return this.profileService.adminUpsertPortfolio(targetUserId, updateDto);
+    const result = await this.profileService.adminUpsertPortfolio(
+      targetUserId,
+      updateDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Portfolio updated by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('me/theme')
-  @UseGuards(JwtAuthGuard)
-   @HttpCode(200)
-    @ApiBearerAuth()
-  changeMyTheme(@Req() req, @Body() changeThemeDto: ChangeThemeDto) {
-    const { userId } = req.user;
-    return this.profileService.changeTheme(userId, changeThemeDto.theme_id);
+  @Authorization({ secured: true })
+  @HttpCode(200)
+  async changeMyTheme(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() changeThemeDto: ChangeThemeDto,
+  ) {
+    const result = await this.profileService.changeTheme(
+      userData.userId ?? '',
+      changeThemeDto.theme_id,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Personal theme changed successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('admin/theme/:userId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_UPDATE])
   @HttpCode(200)
-  @ApiBearerAuth()
-  adminChangeTheme(
+  async adminChangeTheme(
     @Param('userId') targetUserId: string,
-    @Body() changeThemeDto: ChangeThemeDto
+    @Body() changeThemeDto: ChangeThemeDto,
   ) {
-    return this.profileService.adminChangeThemeForUser(targetUserId, changeThemeDto.theme_id);
+    const result = await this.profileService.adminChangeThemeForUser(
+      targetUserId,
+      changeThemeDto.theme_id,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Theme changed for user by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Get(':id')
   @HttpCode(200)
-  findOne(@Param('id') id: string) {
-    return this.profileService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const result = await this.profileService.findOne(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Profile fetched successfully',
+      statusCode: 200,
+    });
   }
-// quản lí những thứ liên quan chung như skills, certtificate,experiences
 
-  // POST: Tạo mới skill (không cần id)
   @Post('me/skills')
-  @UseGuards(JwtAuthGuard)
+  @Authorization({ secured: true })
   @HttpCode(201)
-  @ApiBearerAuth()
-  createMySkill(@Req() req, @Body() upsertSkillDto: UpsertSkillDto) {
-    const { userId } = req.user;
-    return this.profileService.upsertSkillUser(userId, upsertSkillDto, '');
+  async createMySkill(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() upsertSkillDto: UpsertSkillDto,
+  ) {
+    const result = await this.profileService.upsertSkillUser(
+      userData.userId ?? '',
+      upsertSkillDto,
+      '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Skill created successfully',
+      statusCode: 201,
+    });
   }
 
-  // PATCH: Cập nhật skill theo id
   @Patch('me/skills/:id')
-  @UseGuards(JwtAuthGuard)
+  @Authorization({ secured: true })
   @HttpCode(200)
-  @ApiBearerAuth()
-  updateMySkill(@Req() req,
-  @Body() upsertSkillDto: UpsertSkillDto,
-  @Param('id') id: string
-) {
-    const { userId } = req.user;
-    return this.profileService.upsertSkillUser(userId, upsertSkillDto, id);
+  async updateMySkill(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() upsertSkillDto: UpsertSkillDto,
+    @Param('id') id: string,
+  ) {
+    const result = await this.profileService.upsertSkillUser(
+      userData.userId ?? '',
+      upsertSkillDto,
+      id,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Skill updated successfully',
+      statusCode: 200,
+    });
   }
   @Patch('manage/skills')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-   @ApiBearerAuth()
-   @HttpCode(200)
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
+  @HttpCode(200)
   async manageUpdateSkill(
     @Query('id') id: string,
     @Query('userId') userId: string,
@@ -112,229 +179,305 @@ private readonly cloudinaryService : CloudUploadService
   ) {
     if (!id) throw new BadRequestException('Skill ID is required');
     if (!userId) throw new BadRequestException('User ID is required');
-    return await this.profileService.upsertSkillUser(userId,body,id);
+    const result = await this.profileService.upsertSkillUser(userId, body, id);
+    return new ResponseDto({
+      data: result,
+      message: 'Skill updated by admin successfully',
+      statusCode: 200,
+    });
   }
 
-  @Get("skill/:userId")
+  @Get('skill/:userId')
   @HttpCode(200)
-  async GetManageUser(
-    @Param('userId') id :string
-  ){
+  async GetManageUser(@Param('userId') id: string) {
     const result = await this.profileService.getSkillUser(id);
-    return result;
-  };
+    return new ResponseDto({
+      data: result,
+      message: 'User skills fetched successfully',
+      statusCode: 200,
+    });
+  }
   @Delete('skill/:id')
-  @UseGuards(JwtAuthGuard)
+  @Authorization({ secured: true })
   @HttpCode(200)
-  async deleteSkill(
-    @Param('id') id:string
-  ){
+  async deleteSkill(@Param('id') id: string) {
     const result = await this.profileService.deleteSkill(id);
-    return result
+    return new ResponseDto({
+      data: result,
+      message: 'Skill deleted successfully',
+      statusCode: 200,
+    });
   }
   @Get('certificate/:userId')
   @HttpCode(200)
-  async getUserCert(
-    @Param('userId') id:string
-  ){
-    return await this.profileService.getCertificateUser(id);
+  async getUserCert(@Param('userId') id: string) {
+    const result = await this.profileService.getCertificateUser(id);
+    return new ResponseDto({
+      data: result,
+      message: 'User certificates fetched successfully',
+      statusCode: 200,
+    });
   }
-  // detail cert
+
   @Get('certificate/detail/:id')
   @HttpCode(200)
-  async getDetailCertificate(
-    @Param('id') id:string
-  ){
-    return this.profileService.getDetailCertificate(id);
+  async getDetailCertificate(@Param('id') id: string) {
+    const result = await this.profileService.getDetailCertificate(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate detail fetched successfully',
+      statusCode: 200,
+    });
   }
-// mình nghĩ là mình sẽ check lại kĩ hơn 1 tí về func ở những chức năng khác.
+
   @Delete('manage/certificate/:id')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @Roles('admin')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
   @HttpCode(200)
-  async deleteCert(
-    @Param('id') id:string
-  ){
-    return await this.profileService.deleteCertificate(id)
+  async deleteCert(@Param('id') id: string) {
+    const result = await this.profileService.deleteCertificate(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate deleted by admin successfully',
+      statusCode: 200,
+    });
   }
-// làm 2 cái
+
   @Delete('certificate/:id')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @Authorization({ secured: true })
   @HttpCode(200)
   async userDeleteCert(
-    @Param('id') id:string,
-    @Req () req
-  ){
-  const {userId} = req.user
-  return await this.profileService.deleteCertificate(id,userId)
+    @Param('id') id: string,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const result = await this.profileService.deleteCertificate(
+      id,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate deleted successfully',
+      statusCode: 200,
+    });
   }
-// user dung
-// tách ra 2 cái, nhma vấn đề là làm vậy có hơi kì ở api.
-// phần id mình nhét vào dto luôn, làm thế sẽ tránh được lỗi upsert
-@Post('certificate') 
-@UseGuards(JwtAuthGuard)
-@ApiConsumes('multipart/form-data')
- @UseInterceptors(FileInterceptor('image'))
- @HttpCode(200)
- @ApiBearerAuth()
- async createShitCertificate(
-  @Req() req,
-  @Body() dto:UpsertCertificateDto,
-   @UploadedFile() file:  Express.Multer.File
- ){
-// cần xử lí file, với upsert hơi khác tí.
-  const {userId} = req.user;
-     if(file){
-      const res_images = await this.cloudinaryService.uploadImage(file,"image");
-      dto.image =  (await res_images).secure_url;
-    }
-  const result = await this.profileService.upsertCertificateUser(userId,dto);
-  return result;
- }
-// patch
- @Patch('certificate')
- @UseGuards(JwtAuthGuard)
- @UseInterceptors(FileInterceptor('image'))
- @HttpCode(200)
- @ApiConsumes('multipart/form-data')
- @ApiBearerAuth()
- async certificateUser(
-  @Req() req,
-  @Body() dto:UpsertCertificateDto,
-   @UploadedFile() file:  Express.Multer.File
- ){
-// cần xử lí file, với upsert hơi khác tí.
-  const {userId} = req.user;
-     if(file){
-      const res_images = await this.cloudinaryService.uploadImage(file,"image");
-      dto.image =  (await res_images).secure_url;
-    }
-  const result = await this.profileService.upsertCertificateUser(userId,dto);
-  return result;
- }
-// admin
-@Post('manage/certificate/:userId')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@HttpCode(200)
-@ApiConsumes('multipart/form-data')
-@ApiBearerAuth()
- @UseInterceptors(FileInterceptor('image'))
- async certificateShitUserAdmin(
-  @Param('userId') id:string,
-  @Body() dto:UpsertCertificateDto,
-   @UploadedFile() file:  Express.Multer.File
- ){
-     if(file){
-      const res_images = await this.cloudinaryService.uploadImage(file,"image");
-      dto.image =  (await res_images).secure_url;
-    }
-  const result = await this.profileService.upsertCertificateUser(id,dto);
-  return result;
- }
 
- @Patch('manage/certificate/:userId')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@HttpCode(200)
-@ApiConsumes('multipart/form-data')
-@ApiBearerAuth()
- @UseInterceptors(FileInterceptor('image'))
- async certificateUserAdmin(
-  @Param('userId') id:string,
-  @Body() dto:UpsertCertificateDto,
-   @UploadedFile() file:  Express.Multer.File
- ){
-     if(file){
-      const res_images = await this.cloudinaryService.uploadImage(file,"image");
-      dto.image =  (await res_images).secure_url;
+  @Post('certificate')
+  @Authorization({ secured: true })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image'))
+  @HttpCode(200)
+  async createShitCertificate(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() dto: UpsertCertificateDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudinaryService.uploadImage(
+        file,
+        'image',
+      );
+      dto.image = (await res_images).secure_url;
     }
-  const result = await this.profileService.upsertCertificateUser(id,dto);
-  return result;
- }
-// experience
- 
- @Get('experience/:userId')
- @HttpCode(200)
- async getUserExperience(
-  @Param('userId') id:string
- ){
-  return await this.profileService.getExperienceUser(id);
- }
- @Get('experience/detail/:id')
- @HttpCode(200)
- async detailExp(
-  @Param('id') id:string
- ){
-  return await this.profileService.getDetailExperience(id);
- }
-// phân quyền rõ với những cái còn lại.
-// user 
-@Delete("experience/:id")
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
-async deleteFuckingExp(
-  @Param('id') id:string,
-  @Req() req,
-){
-  const {userId} = req.user;
-  return await this.profileService.deleteExperience(id,userId);
-}
-@Delete('manager/experience/:id')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@ApiBearerAuth()
-async heheDeleteExp(
-  @Param('id') id:string
-){
-  return await this.profileService.deleteExperience(id);
-}
-// patch với create.
-// user
-@Post('experience')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
-async createExperienct(
-  @Body() body:UpsertExperienceDto,
-  @Req() req
-){
- const {userId} = req.user;
- return await this.profileService.upsertExperienceUser(userId,body);
-}
-//admin
-@Post('manage/experience/:userId')
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @Roles('admin')
-@ApiBearerAuth()
-async createExperienctadmin(
-  @Body() body:UpsertExperienceDto,
-  @Param('userId') userId:string
-){
- return await this.profileService.upsertExperienceUser(userId,body);
-}
-// patch 
-@Patch('experience')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
-async updateExp(
-  @Req() req:any,
-  @Body() body:UpsertExperienceDto
-){
-  const {userId} = req.user;
- return await this.profileService.upsertExperienceUser(userId,body);
-}
-@Patch('experience/:userId')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@ApiBearerAuth()
-async updateExpa(
-  @Param('userId') id:string,
-  @Body() body:UpsertExperienceDto
-){
- return await this.profileService.upsertExperienceUser(id,body);
-}
+    const result = await this.profileService.upsertCertificateUser(
+      userData.userId ?? '',
+      dto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate created successfully',
+      statusCode: 200,
+    });
+  }
+  @Patch('certificate')
+  @Authorization({ secured: true })
+  @UseInterceptors(FileInterceptor('image'))
+  @HttpCode(200)
+  @ApiConsumes('multipart/form-data')
+  async certificateUser(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() dto: UpsertCertificateDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudinaryService.uploadImage(
+        file,
+        'image',
+      );
+      dto.image = (await res_images).secure_url;
+    }
+    const result = await this.profileService.upsertCertificateUser(
+      userData.userId ?? '',
+      dto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate updated successfully',
+      statusCode: 200,
+    });
+  }
 
-// done.
+  @Post('manage/certificate/:userId')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
+  @HttpCode(200)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image'))
+  async certificateShitUserAdmin(
+    @Param('userId') id: string,
+    @Body() dto: UpsertCertificateDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudinaryService.uploadImage(
+        file,
+        'image',
+      );
+      dto.image = (await res_images).secure_url;
+    }
+    const result = await this.profileService.upsertCertificateUser(id, dto);
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate created for user by admin successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Patch('manage/certificate/:userId')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
+  @HttpCode(200)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image'))
+  async certificateUserAdmin(
+    @Param('userId') id: string,
+    @Body() dto: UpsertCertificateDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudinaryService.uploadImage(
+        file,
+        'image',
+      );
+      dto.image = (await res_images).secure_url;
+    }
+    const result = await this.profileService.upsertCertificateUser(id, dto);
+    return new ResponseDto({
+      data: result,
+      message: 'Certificate updated for user by admin successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Get('experience/:userId')
+  @HttpCode(200)
+  async getUserExperience(@Param('userId') id: string) {
+    const result = await this.profileService.getExperienceUser(id);
+    return new ResponseDto({
+      data: result,
+      message: 'User experiences fetched successfully',
+      statusCode: 200,
+    });
+  }
+  @Get('experience/detail/:id')
+  @HttpCode(200)
+  async detailExp(@Param('id') id: string) {
+    const result = await this.profileService.getDetailExperience(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Experience detail fetched successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Delete('experience/:id')
+  @Authorization({ secured: true })
+  async deleteFuckingExp(
+    @Param('id') id: string,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const result = await this.profileService.deleteExperience(
+      id,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Experience deleted successfully',
+      statusCode: 200,
+    });
+  }
+  @Delete('manager/experience/:id')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
+  async heheDeleteExp(@Param('id') id: string) {
+    const result = await this.profileService.deleteExperience(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Experience deleted by admin successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Post('experience')
+  @Authorization({ secured: true })
+  async createExperienct(
+    @Body() body: UpsertExperienceDto,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const result = await this.profileService.upsertExperienceUser(
+      userData.userId ?? '',
+      body,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Experience created successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Post('manage/experience/:userId')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
+  async createExperienctadmin(
+    @Body() body: UpsertExperienceDto,
+    @Param('userId') userId: string,
+  ) {
+    const result = await this.profileService.upsertExperienceUser(userId, body);
+    return new ResponseDto({
+      data: result,
+      message: 'Experience created for user by admin successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Patch('experience')
+  @Authorization({ secured: true })
+  async updateExp(
+    @UserData() userData: AuthorizedMetadata,
+    @Body() body: UpsertExperienceDto,
+  ) {
+    const result = await this.profileService.upsertExperienceUser(
+      userData.userId ?? '',
+      body,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Experience updated successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Patch('experience/:userId')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
+  async updateExpa(
+    @Param('userId') id: string,
+    @Body() body: UpsertExperienceDto,
+  ) {
+    const result = await this.profileService.upsertExperienceUser(id, body);
+    return new ResponseDto({
+      data: result,
+      message: 'Experience updated for user by admin successfully',
+      statusCode: 200,
+    });
+  }
 }

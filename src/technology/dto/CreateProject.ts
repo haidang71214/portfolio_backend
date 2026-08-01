@@ -26,7 +26,7 @@ export class CreateProjectDto {
   @IsString()
   @IsOptional()
   github_url_fe?: string;
-  
+
   @ApiProperty({ description: 'Thứ tự sắp xếp', required: false })
   @IsNumber()
   @IsOptional()
@@ -39,16 +39,15 @@ export class CreateProjectDto {
   @Transform(({ value }) => value === 'true' || value === true)
   is_active?: boolean;
 
-  @ApiProperty({ 
-    type: 'string', 
-    format: 'binary', 
-    description: 'File ảnh gửi lên từ Client', 
-    required: false 
+  @ApiProperty({
+    type: 'string',
+    format: 'binary',
+    description: 'File ảnh gửi lên từ Client',
+    required: false,
   })
   @IsOptional()
   image?: any;
 
-  // thực ra cái này nên để là thumbnail
   @ApiHideProperty()
   @IsString()
   @IsOptional()

@@ -1,5 +1,16 @@
-import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsDateString, IsEnum, IsArray } from 'class-validator';
+import {
+  ApiHideProperty,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsDateString,
+  IsEnum,
+  IsArray,
+} from 'class-validator';
 import { ResearchTag } from '../enums/economics.enum';
 
 export class CreateResearchDto {
@@ -22,7 +33,8 @@ export class CreateResearchDto {
 
   @ApiPropertyOptional({
     description: 'Brief summary or abstract of the report',
-    example: 'An overview of consumer behavior shifting towards digital channels in Vietnam.',
+    example:
+      'An overview of consumer behavior shifting towards digital channels in Vietnam.',
   })
   @IsString()
   @IsOptional()
@@ -34,7 +46,7 @@ export class CreateResearchDto {
     format: 'binary',
   })
   @IsOptional()
-  image?: any; // Name matching user preferences for file uploads
+  image?: any;
 
   @ApiHideProperty()
   @IsString()

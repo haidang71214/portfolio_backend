@@ -1,13 +1,24 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, UseInterceptors, UploadedFile, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  UploadedFile,
+  HttpCode,
+} from '@nestjs/common';
 import { JournalistService } from './journalist.service';
 import { CreateJournalistDto } from './dto/create-journalist.dto';
 import { UpdateJournalistDto } from './dto/update-journalist.dto';
-import { JwtAuthGuard } from '../auth/stratergy/jwt.guard';
-import { RolesGuard } from '../auth/stratergy/role.guard';
-import { Roles } from '../auth/decorator/role.decorator';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudUploadService } from '../shared/cloudinary.service';
+import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
+import { Permission } from '@prisma/client';
 
 @ApiTags('journalist')
 @Controller('journalist')
@@ -17,71 +28,101 @@ export class JournalistController {
     private readonly cloudinaryService: CloudUploadService,
   ) {}
 
-
   @Get('articles/user/:userId')
   @HttpCode(200)
-  findAllByUser(@Param('userId') userId: string) {
-    return this.journalistService.findAllByUserId(userId);
+  async findAllByUser(@Param('userId') userId: string) {
+    const result = await this.journalistService.findAllByUserId(userId);
+    return new ResponseDto({
+      data: result,
+      message: 'User articles fetched successfully',
+      statusCode: 200,
+    });
   }
 
   @Get('articles/:id')
   @HttpCode(200)
-  findOne(@Param('id') id: string) {
-    return this.journalistService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const result = await this.journalistService.findOne(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Article detail fetched successfully',
+      statusCode: 200,
+    });
   }
 
   @Post('articles')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
   async createForUser(
-    @Req() req,
+    @UserData() userData: AuthorizedMetadata,
     @Body() createJournalistDto: CreateJournalistDto,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    const { userId } = req.user;
     if (file) {
       const uploadRes = await this.cloudinaryService.uploadImage(file, 'image');
       createJournalistDto.thumbnailUrl = uploadRes.secure_url;
     }
-    return this.journalistService.create(createJournalistDto, userId);
+    const result = await this.journalistService.create(
+      createJournalistDto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Article created successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('articles/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
   async updateForUser(
-    @Req() req,
+    @UserData() userData: AuthorizedMetadata,
     @Param('id') id: string,
     @Body() updateJournalistDto: UpdateJournalistDto,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    const { userId } = req.user;
     if (file) {
       const uploadRes = await this.cloudinaryService.uploadImage(file, 'image');
       updateJournalistDto.thumbnailUrl = uploadRes.secure_url;
     }
-    return this.journalistService.update(id, updateJournalistDto, userId);
+    const result = await this.journalistService.update(
+      id,
+      updateJournalistDto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Article updated successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('articles/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  async removeForUser(@Req() req, @Param('id') id: string) {
-    const { userId } = req.user;
-    return this.journalistService.remove(id, userId);
+  async removeForUser(
+    @UserData() userData: AuthorizedMetadata,
+    @Param('id') id: string,
+  ) {
+    const result = await this.journalistService.remove(
+      id,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Article deleted successfully',
+      statusCode: 200,
+    });
   }
 
   @Post('manage/articles/:userId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
@@ -94,13 +135,20 @@ export class JournalistController {
       const uploadRes = await this.cloudinaryService.uploadImage(file, 'image');
       createJournalistDto.thumbnailUrl = uploadRes.secure_url;
     }
-    return this.journalistService.create(createJournalistDto, userId);
+    const result = await this.journalistService.create(
+      createJournalistDto,
+      userId,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Article created for user by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('manage/articles/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
@@ -113,15 +161,24 @@ export class JournalistController {
       const uploadRes = await this.cloudinaryService.uploadImage(file, 'image');
       updateJournalistDto.thumbnailUrl = uploadRes.secure_url;
     }
-    return this.journalistService.update(id, updateJournalistDto);
+    const result = await this.journalistService.update(id, updateJournalistDto);
+    return new ResponseDto({
+      data: result,
+      message: 'Article updated by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('manage/articles/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
   @HttpCode(200)
   async removeByAdmin(@Param('id') id: string) {
-    return this.journalistService.remove(id);
+    const result = await this.journalistService.remove(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Article deleted by admin successfully',
+      statusCode: 200,
+    });
   }
 }

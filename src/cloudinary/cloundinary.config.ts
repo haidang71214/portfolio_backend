@@ -1,14 +1,15 @@
-import {v2 as cloudinary} from 'cloudinary';
-import  {ConfigService} from '@nestjs/config'; 
-import   {Injectable} from '@nestjs/common';
+import { v2 as cloudinary } from 'cloudinary';
+import { Injectable } from '@nestjs/common';
+import { CONFIGURATION } from '../configurations';
+
 @Injectable()
-// setup
-export class CloudynaryConfig{
-   constructor(private readonly configServicce : ConfigService ){
-      cloudinary.config({
-         cloud_name:this.configServicce.get<string>("COUDINARY_NAME"),
-         api_key:this.configServicce.get<string>("COUDINARY_API_KEY"),
-         api_secret:this.configServicce.get<string>("CLOUDINARY_API_SECRET")
-      })
-   }
+export class CloudynaryConfig {
+  constructor() {
+    const config = CONFIGURATION.CLOUDINARY_CONFIG;
+    cloudinary.config({
+      cloud_name: config.CLOUDINARY_NAME || config.cloudinaryName,
+      api_key: config.CLOUDINARY_API_KEY || config.cloudinaryApiKey,
+      api_secret: config.CLOUDINARY_API_SECRET || config.cloudinaryApiSecret,
+    });
+  }
 }

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { RedisKeys } from '../utils/redis-key.until';
+import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { CreateResearchDto } from './dto/create-research.dto';
@@ -13,10 +13,6 @@ export class EconomicsService {
     private readonly prisma: PrismaService,
     private readonly redisService: RedisService,
   ) {}
-
-  // ==========================================
-  //         BUSINESS ACHIEVEMENTS APIS
-  // ==========================================
 
   async findAllAchievementsByUser(userId: string) {
     const cacheKey = RedisKeys.AchievementsByUserId(userId);
@@ -35,7 +31,9 @@ export class EconomicsService {
         where: { id },
       });
       if (!achievement) {
-        throw new NotFoundException(`Business achievement with ID ${id} not found`);
+        throw new NotFoundException(
+          `Business achievement with ID ${id} not found`,
+        );
       }
       return achievement;
     });
@@ -55,18 +53,24 @@ export class EconomicsService {
       },
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.AchievementsByUserId(userId));
+    await this.redisService.redis.del(RedisKeys.AchievementsByUserId(userId));
     return newAchievement;
   }
 
-  async updateAchievement(id: string, dto: UpdateAchievementDto, userId?: string) {
+  async updateAchievement(
+    id: string,
+    dto: UpdateAchievementDto,
+    userId?: string,
+  ) {
     let existing;
     if (userId) {
       existing = await this.prisma.business_achievements.findFirst({
         where: { id, user_id: userId },
       });
       if (!existing) {
-        throw new NotFoundException(`Achievement not found or you do not have permission`);
+        throw new NotFoundException(
+          `Achievement not found or you do not have permission`,
+        );
       }
     } else {
       existing = await this.prisma.business_achievements.findUnique({
@@ -80,12 +84,14 @@ export class EconomicsService {
     const updateData: any = {};
     if (dto.title !== undefined) updateData.title = dto.title;
     if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.metricValue !== undefined) updateData.metric_value = dto.metricValue;
+    if (dto.metricValue !== undefined)
+      updateData.metric_value = dto.metricValue;
     if (dto.metricUnit !== undefined) updateData.metric_unit = dto.metricUnit;
     if (dto.achievedAt !== undefined) {
       updateData.achieved_at = dto.achievedAt ? new Date(dto.achievedAt) : null;
     }
-    if (dto.organization !== undefined) updateData.organization = dto.organization;
+    if (dto.organization !== undefined)
+      updateData.organization = dto.organization;
     if (dto.tags !== undefined) {
       updateData.tags = dto.tags ? JSON.parse(JSON.stringify(dto.tags)) : null;
     }
@@ -95,8 +101,10 @@ export class EconomicsService {
       data: updateData,
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.AchievementDetail(id));
-    await this.redisService.redisMaster.del(RedisKeys.AchievementsByUserId(existing.user_id));
+    await this.redisService.redis.del(RedisKeys.AchievementDetail(id));
+    await this.redisService.redis.del(
+      RedisKeys.AchievementsByUserId(existing.user_id),
+    );
 
     return updated;
   }
@@ -108,7 +116,9 @@ export class EconomicsService {
         where: { id, user_id: userId },
       });
       if (!existing) {
-        throw new NotFoundException(`Achievement not found or you do not have permission`);
+        throw new NotFoundException(
+          `Achievement not found or you do not have permission`,
+        );
       }
     } else {
       existing = await this.prisma.business_achievements.findUnique({
@@ -123,15 +133,13 @@ export class EconomicsService {
       where: { id },
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.AchievementDetail(id));
-    await this.redisService.redisMaster.del(RedisKeys.AchievementsByUserId(existing.user_id));
+    await this.redisService.redis.del(RedisKeys.AchievementDetail(id));
+    await this.redisService.redis.del(
+      RedisKeys.AchievementsByUserId(existing.user_id),
+    );
 
     return deleted;
   }
-
-  // ==========================================
-  //          ECONOMIC RESEARCH APIS
-  // ==========================================
 
   async findAllResearchByUser(userId: string) {
     const cacheKey = RedisKeys.ResearchByUserId(userId);
@@ -150,7 +158,9 @@ export class EconomicsService {
         where: { id },
       });
       if (!research) {
-        throw new NotFoundException(`Economic research with ID ${id} not found`);
+        throw new NotFoundException(
+          `Economic research with ID ${id} not found`,
+        );
       }
       return research;
     });
@@ -169,7 +179,7 @@ export class EconomicsService {
       },
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.ResearchByUserId(userId));
+    await this.redisService.redis.del(RedisKeys.ResearchByUserId(userId));
     return newResearch;
   }
 
@@ -180,7 +190,9 @@ export class EconomicsService {
         where: { id, user_id: userId },
       });
       if (!existing) {
-        throw new NotFoundException(`Research report not found or you do not have permission`);
+        throw new NotFoundException(
+          `Research report not found or you do not have permission`,
+        );
       }
     } else {
       existing = await this.prisma.economic_research.findUnique({
@@ -193,11 +205,14 @@ export class EconomicsService {
 
     const updateData: any = {};
     if (dto.title !== undefined) updateData.title = dto.title;
-    if (dto.organization !== undefined) updateData.organization = dto.organization;
+    if (dto.organization !== undefined)
+      updateData.organization = dto.organization;
     if (dto.summary !== undefined) updateData.summary = dto.summary;
     if (dto.fileUrl !== undefined) updateData.file_url = dto.fileUrl;
     if (dto.publishedAt !== undefined) {
-      updateData.published_at = dto.publishedAt ? new Date(dto.publishedAt) : null;
+      updateData.published_at = dto.publishedAt
+        ? new Date(dto.publishedAt)
+        : null;
     }
     if (dto.tags !== undefined) {
       updateData.tags = dto.tags ? JSON.parse(JSON.stringify(dto.tags)) : null;
@@ -208,8 +223,10 @@ export class EconomicsService {
       data: updateData,
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.ResearchDetail(id));
-    await this.redisService.redisMaster.del(RedisKeys.ResearchByUserId(existing.user_id));
+    await this.redisService.redis.del(RedisKeys.ResearchDetail(id));
+    await this.redisService.redis.del(
+      RedisKeys.ResearchByUserId(existing.user_id),
+    );
 
     return updated;
   }
@@ -221,7 +238,9 @@ export class EconomicsService {
         where: { id, user_id: userId },
       });
       if (!existing) {
-        throw new NotFoundException(`Research report not found or you do not have permission`);
+        throw new NotFoundException(
+          `Research report not found or you do not have permission`,
+        );
       }
     } else {
       existing = await this.prisma.economic_research.findUnique({
@@ -236,8 +255,10 @@ export class EconomicsService {
       where: { id },
     });
 
-    await this.redisService.redisMaster.del(RedisKeys.ResearchDetail(id));
-    await this.redisService.redisMaster.del(RedisKeys.ResearchByUserId(existing.user_id));
+    await this.redisService.redis.del(RedisKeys.ResearchDetail(id));
+    await this.redisService.redis.del(
+      RedisKeys.ResearchByUserId(existing.user_id),
+    );
 
     return deleted;
   }

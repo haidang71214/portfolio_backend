@@ -1,4 +1,10 @@
-import { IsOptional, IsString, IsUUID, IsDateString, IsNotEmpty } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  IsDateString,
+  IsNotEmpty,
+} from 'class-validator';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 
 export class UpsertCertificateDto {
@@ -75,12 +81,11 @@ export class UpsertCertificateDto {
   @IsString()
   image_url?: string;
 
-  // ====================== THÊM FIELD HỨNG FILE ======================
   @ApiProperty({
     description: 'File ảnh chứng chỉ (upload file)',
     type: 'string',
     format: 'binary',
     required: false,
   })
-  image?: any;   // Dùng để hứng file upload từ multipart/form-data
+  image?: any;
 }

@@ -1,15 +1,26 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, UseInterceptors, UploadedFile, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  UploadedFile,
+  HttpCode,
+} from '@nestjs/common';
 import { EconomicsService } from './economics.service';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { CreateResearchDto } from './dto/create-research.dto';
 import { UpdateResearchDto } from './dto/update-research.dto';
-import { JwtAuthGuard } from '../auth/stratergy/jwt.guard';
-import { RolesGuard } from '../auth/stratergy/role.guard';
-import { Roles } from '../auth/decorator/role.decorator';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudUploadService } from '../shared/cloudinary.service';
+import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
+import { Permission } from '@prisma/client';
 
 @ApiTags('economics')
 @Controller('economics')
@@ -19,181 +30,231 @@ export class EconomicsController {
     private readonly cloudinaryService: CloudUploadService,
   ) {}
 
-  // =========================================================================
-  // ===================== BUSINESS ACHIEVEMENTS APIS ========================
-  // =========================================================================
-
-  // ==========================================
-  //               PUBLIC APIS
-  // ==========================================
-
   @Get('achievements/user/:userId')
   @HttpCode(200)
-  findAllAchievementsByUser(@Param('userId') userId: string) {
-    return this.economicsService.findAllAchievementsByUser(userId);
+  async findAllAchievementsByUser(@Param('userId') userId: string) {
+    const result =
+      await this.economicsService.findAllAchievementsByUser(userId);
+    return new ResponseDto({
+      data: result,
+      message: 'User achievements fetched successfully',
+      statusCode: 200,
+    });
   }
 
   @Get('achievements/:id')
   @HttpCode(200)
-  findOneAchievement(@Param('id') id: string) {
-    return this.economicsService.findOneAchievement(id);
+  async findOneAchievement(@Param('id') id: string) {
+    const result = await this.economicsService.findOneAchievement(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement detail fetched successfully',
+      statusCode: 200,
+    });
   }
 
-  // ==========================================
-  //            USER (ECONOMIST) APIS
-  // ==========================================
-
   @Post('achievements')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  createAchievement(
-    @Req() req,
+  async createAchievement(
+    @UserData() userData: AuthorizedMetadata,
     @Body() dto: CreateAchievementDto,
   ) {
-    const { userId } = req.user;
-    return this.economicsService.createAchievement(dto, userId);
+    const result = await this.economicsService.createAchievement(
+      dto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement created successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('achievements/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  updateAchievement(
-    @Req() req,
+  async updateAchievement(
+    @UserData() userData: AuthorizedMetadata,
     @Param('id') id: string,
     @Body() dto: UpdateAchievementDto,
   ) {
-    const { userId } = req.user;
-    return this.economicsService.updateAchievement(id, dto, userId);
+    const result = await this.economicsService.updateAchievement(
+      id,
+      dto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement updated successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('achievements/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  removeAchievement(@Req() req, @Param('id') id: string) {
-    const { userId } = req.user;
-    return this.economicsService.removeAchievement(id, userId);
+  async removeAchievement(
+    @UserData() userData: AuthorizedMetadata,
+    @Param('id') id: string,
+  ) {
+    const result = await this.economicsService.removeAchievement(
+      id,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement deleted successfully',
+      statusCode: 200,
+    });
   }
 
-  // ==========================================
-  //               ADMIN APIS
-  // ==========================================
-
   @Post('manage/achievements/:userId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
   @HttpCode(200)
-  createAchievementByAdmin(
+  async createAchievementByAdmin(
     @Param('userId') userId: string,
     @Body() dto: CreateAchievementDto,
   ) {
-    return this.economicsService.createAchievement(dto, userId);
+    const result = await this.economicsService.createAchievement(dto, userId);
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement created for user by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('manage/achievements/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
-  updateAchievementByAdmin(
+  async updateAchievementByAdmin(
     @Param('id') id: string,
     @Body() dto: UpdateAchievementDto,
   ) {
-    return this.economicsService.updateAchievement(id, dto);
+    const result = await this.economicsService.updateAchievement(id, dto);
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement updated by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('manage/achievements/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
   @HttpCode(200)
-  removeAchievementByAdmin(@Param('id') id: string) {
-    return this.economicsService.removeAchievement(id);
+  async removeAchievementByAdmin(@Param('id') id: string) {
+    const result = await this.economicsService.removeAchievement(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Achievement deleted by admin successfully',
+      statusCode: 200,
+    });
   }
-
-  // =========================================================================
-  // ===================== ECONOMIC RESEARCH REPORT APIS =====================
-  // =========================================================================
-
-  // ==========================================
-  //               PUBLIC APIS
-  // ==========================================
 
   @Get('research/user/:userId')
   @HttpCode(200)
-  findAllResearchByUser(@Param('userId') userId: string) {
-    return this.economicsService.findAllResearchByUser(userId);
+  async findAllResearchByUser(@Param('userId') userId: string) {
+    const result = await this.economicsService.findAllResearchByUser(userId);
+    return new ResponseDto({
+      data: result,
+      message: 'User research list fetched successfully',
+      statusCode: 200,
+    });
   }
 
   @Get('research/:id')
   @HttpCode(200)
-  findOneResearch(@Param('id') id: string) {
-    return this.economicsService.findOneResearch(id);
+  async findOneResearch(@Param('id') id: string) {
+    const result = await this.economicsService.findOneResearch(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Research detail fetched successfully',
+      statusCode: 200,
+    });
   }
 
-  // ==========================================
-  //            USER (ECONOMIST) APIS
-  // ==========================================
-
   @Post('research')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
   async createResearch(
-    @Req() req,
+    @UserData() userData: AuthorizedMetadata,
     @Body() dto: CreateResearchDto,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    const { userId } = req.user;
     if (file) {
-      const uploadRes = await this.cloudinaryService.uploadImage(file, 'document');
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        file,
+        'document',
+      );
       dto.fileUrl = uploadRes.secure_url;
     }
-    return this.economicsService.createResearch(dto, userId);
+    const result = await this.economicsService.createResearch(
+      dto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Research created successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('research/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
   async updateResearch(
-    @Req() req,
+    @UserData() userData: AuthorizedMetadata,
     @Param('id') id: string,
     @Body() dto: UpdateResearchDto,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    const { userId } = req.user;
     if (file) {
-      const uploadRes = await this.cloudinaryService.uploadImage(file, 'document');
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        file,
+        'document',
+      );
       dto.fileUrl = uploadRes.secure_url;
     }
-    return this.economicsService.updateResearch(id, dto, userId);
+    const result = await this.economicsService.updateResearch(
+      id,
+      dto,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Research updated successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('research/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  async removeResearch(@Req() req, @Param('id') id: string) {
-    const { userId } = req.user;
-    return this.economicsService.removeResearch(id, userId);
+  async removeResearch(
+    @UserData() userData: AuthorizedMetadata,
+    @Param('id') id: string,
+  ) {
+    const result = await this.economicsService.removeResearch(
+      id,
+      userData.userId ?? '',
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Research deleted successfully',
+      statusCode: 200,
+    });
   }
 
-  // ==========================================
-  //               ADMIN APIS
-  // ==========================================
-
   @Post('manage/research/:userId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
@@ -203,16 +264,23 @@ export class EconomicsController {
     @UploadedFile() file: Express.Multer.File,
   ) {
     if (file) {
-      const uploadRes = await this.cloudinaryService.uploadImage(file, 'document');
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        file,
+        'document',
+      );
       dto.fileUrl = uploadRes.secure_url;
     }
-    return this.economicsService.createResearch(dto, userId);
+    const result = await this.economicsService.createResearch(dto, userId);
+    return new ResponseDto({
+      data: result,
+      message: 'Research created for user by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Patch('manage/research/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('image'))
   @HttpCode(200)
@@ -222,18 +290,30 @@ export class EconomicsController {
     @UploadedFile() file: Express.Multer.File,
   ) {
     if (file) {
-      const uploadRes = await this.cloudinaryService.uploadImage(file, 'document');
+      const uploadRes = await this.cloudinaryService.uploadImage(
+        file,
+        'document',
+      );
       dto.fileUrl = uploadRes.secure_url;
     }
-    return this.economicsService.updateResearch(id, dto);
+    const result = await this.economicsService.updateResearch(id, dto);
+    return new ResponseDto({
+      data: result,
+      message: 'Research updated by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('manage/research/:id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
   @HttpCode(200)
   async removeResearchByAdmin(@Param('id') id: string) {
-    return this.economicsService.removeResearch(id);
+    const result = await this.economicsService.removeResearch(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Research deleted by admin successfully',
+      statusCode: 200,
+    });
   }
 }

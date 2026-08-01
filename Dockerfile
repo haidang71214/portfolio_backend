@@ -1,43 +1,43 @@
-# Base image
-FROM node:22-alpine AS builder
+   # Base image
+   FROM node:22-alpine AS builder
 
-# Create app directory
-WORKDIR /app
+   # Create app directory
+   WORKDIR /app
 
-# Install openssl (required for Prisma)
-RUN apk add --no-cache openssl libc6-compat
+   # Install openssl (required for Prisma)
+   RUN apk add --no-cache openssl libc6-compat
 
-# A wildcard is used to ensure both package.json AND package-lock.json are copied
-COPY package*.json ./
-COPY prisma ./prisma/
+   # A wildcard is used to ensure both package.json AND package-lock.json are copied
+   COPY package*.json ./
+   COPY prisma ./prisma/
 
-# Install app dependencies
-RUN PRISMA_SKIP_POSTINSTALL_GENERATE=1 npm ci
+   # Install app dependencies
+   RUN PRISMA_SKIP_POSTINSTALL_GENERATE=1 npm ci
 
-# Bundle app source
-COPY . .
+   # Bundle app source
+   COPY . .
 
-# Generate Prisma Client
-RUN npx prisma generate
+   # Generate Prisma Client
+   RUN npx prisma generate
 
-# Build the app
-RUN npm run build
+   # Build the app
+   RUN npm run build
 
-# Production image
-FROM node:22-alpine AS runner
+   # Production image
+   FROM node:22-alpine AS runner
 
-WORKDIR /app
+   WORKDIR /app
 
-# Install openssl (required for Prisma)
-RUN apk add --no-cache openssl libc6-compat
+   # Install openssl (required for Prisma)
+   RUN apk add --no-cache openssl libc6-compat
 
-# Copy built app and dependencies from builder
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prisma ./prisma
+   # Copy built app and dependencies from builder
+   COPY --from=builder /app/node_modules ./node_modules
+   COPY --from=builder /app/package*.json ./
+   COPY --from=builder /app/dist ./dist
+   COPY --from=builder /app/prisma ./prisma
 
-# Expose port (NestJS usually runs on 3000)
-EXPOSE 8080
+   # Expose port (NestJS usually runs on 3000)
+   EXPOSE 8080
 
-CMD ["node", "dist/src/main.js"]
+   CMD ["node", "dist/src/main.js"]

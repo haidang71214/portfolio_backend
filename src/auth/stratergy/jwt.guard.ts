@@ -4,20 +4,14 @@ import {
   ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { KeyService } from '../../key/key.service';
-
-
+import { AuthorizeService } from '../keycloak/authorize.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(
-    private readonly jwtService: JwtService,
-    private readonly keyService: KeyService,
-  ) {}
+  constructor(private readonly authorizeService: AuthorizeService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const authHeader = request.headers.authorization;
 
@@ -26,16 +20,13 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const token = authHeader.split(' ')[1];
+    const result = await this.authorizeService.verifyUserToken(token);
 
-    try {
-      const decoded = this.jwtService.verify(token, {
-        secret: this.keyService.getPublicKey(),
-      });
-      // ở đây
-      (request as any).user = decoded.data;
-      return true;
-    } catch {
+    if (!result.valid) {
       throw new UnauthorizedException('Token không hợp lệ');
     }
+
+    (request as any).user = { userId: result.userId, role: result.role };
+    return true;
   }
 }

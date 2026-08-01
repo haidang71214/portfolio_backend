@@ -1,241 +1,352 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, UseInterceptors, UploadedFile, HttpCode } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseInterceptors,
+  UploadedFile,
+  HttpCode,
+} from '@nestjs/common';
 import { TechnologyService } from './technology.service';
 
 import { CreateProjectDto } from './dto/CreateProject';
-import { JwtAuthGuard } from '../auth/stratergy/jwt.guard';
-import { ApiBearerAuth } from '@nestjs/swagger';
+
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudUploadService } from '../shared/cloudinary.service';
-import { RolesGuard } from '../auth/stratergy/role.guard';
-import { Roles } from '../auth/decorator/role.decorator';
 import { createAndUpdateImages } from './dto/create-technology.dto';
 import { CreateTechStackDto } from './dto/createTechStack';
 import { RedisService } from '../redis/redis.service';
+import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
+import { Permission } from '@prisma/client';
 
 @Controller('technology')
 export class TechnologyController {
-  constructor(private readonly technologyService: TechnologyService,
-    private readonly cloudynaryService : CloudUploadService,
-    private readonly redisService : RedisService
+  constructor(
+    private readonly technologyService: TechnologyService,
+    private readonly cloudynaryService: CloudUploadService,
+    private readonly redisService: RedisService,
   ) {}
 
-// user, admin.
   @Post('project')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('image'))
-  async createProjectUser(@Body() createTechnologyDto: CreateProjectDto,
-  @Req() req,
-  @UploadedFile() file:  Express.Multer.File
-) {
-    const {userId} = req.user;
-     if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      createTechnologyDto.images_url =  (await res_images).secure_url;
+  async createProjectUser(
+    @Body() createTechnologyDto: CreateProjectDto,
+    @UserData() userData: AuthorizedMetadata,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      createTechnologyDto.images_url = (await res_images).secure_url;
     }
-    return this.technologyService.create(userId,createTechnologyDto);
+    const result = await this.technologyService.create(
+      userData.userId ?? '',
+      createTechnologyDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project created successfully',
+      statusCode: 200,
+    });
   }
 
   @Post('manage/project/:userId')
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @ApiBearerAuth()
-  @Roles('admin')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('image'))
-  async createProjectAdmin(@Body() createTechnologyDto: CreateProjectDto,
-  @Param('userId') userId:string,
-  @UploadedFile() file:  Express.Multer.File
-) {
-     if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      createTechnologyDto.images_url =  (await res_images).secure_url;
+  async createProjectAdmin(
+    @Body() createTechnologyDto: CreateProjectDto,
+    @Param('userId') userId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      createTechnologyDto.images_url = (await res_images).secure_url;
     }
-    return this.technologyService.create(userId,createTechnologyDto);
+    const result = await this.technologyService.create(
+      userId,
+      createTechnologyDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project created for user by admin successfully',
+      statusCode: 200,
+    });
   }
-// get project theo userId
+
   @Get('project/user/:userId')
   @HttpCode(200)
-  findAll(
-    @Param('userId') id:string
-  ){
-    return this.technologyService.findAll(id);
+  async findAll(@Param('userId') id: string) {
+    const result = await this.technologyService.findAll(id);
+    return new ResponseDto({
+      data: result,
+      message: 'All projects fetched successfully',
+      statusCode: 200,
+    });
   }
 
   @Get('project/:id')
   async findOne(@Param('id') id: string) {
-    return await this.technologyService.findOne(id);
+    const result = await this.technologyService.findOne(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Project fetched successfully',
+      statusCode: 200,
+    });
   }
-// for user.
+
   @Post('project/images/:projectId')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('image'))
-  async update(@Param('projectId') id: string,
-  @Body() updateTechnologyDto: createAndUpdateImages,
-  @Req() req,
-    @UploadedFile() file:  Express.Multer.File
-  
-) 
-  {
-      if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      updateTechnologyDto.images_url =  (await res_images).secure_url;
+  async update(
+    @Param('projectId') id: string,
+    @Body() updateTechnologyDto: createAndUpdateImages,
+    @UserData() userData: AuthorizedMetadata,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      updateTechnologyDto.images_url = (await res_images).secure_url;
     }
-    const {userId} = req.user;
-    return this.technologyService.CreateProjectImages(userId,id, updateTechnologyDto);
+    const result = await this.technologyService.CreateProjectImages(
+      userData.userId ?? '',
+      id,
+      updateTechnologyDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project images added successfully',
+      statusCode: 200,
+    });
   }
-//
- @Post('project/images/:projectId')
-  @ApiBearerAuth()
+
+  @Post('project/images/:projectId')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @Roles('admin')
   @UseInterceptors(FileInterceptor('image'))
   async adminUpdate(
-  @Param('projectId') id: string,
-  @Body() updateTechnologyDto: createAndUpdateImages,
-  @UploadedFile() file:  Express.Multer.File
-  
-) 
-  {
-      if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      updateTechnologyDto.images_url =  (await res_images).secure_url;
+    @Param('projectId') id: string,
+    @Body() updateTechnologyDto: createAndUpdateImages,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      updateTechnologyDto.images_url = (await res_images).secure_url;
     }
-   
-    return this.technologyService.CreateProjectImages(undefined,id, updateTechnologyDto);
+
+    const result = await this.technologyService.CreateProjectImages(
+      undefined,
+      id,
+      updateTechnologyDto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project images added by admin successfully',
+      statusCode: 200,
+    });
   }
-
-
 
   @Delete('project/images/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
-  async removeImages(@Param('id') id: string,
-  @Req() req
-) {
-    const{userId} = req.user;
-    return await this.technologyService.remove(userId,id);
+  async removeImages(
+    @Param('id') id: string,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const result = await this.technologyService.remove(
+      userData.userId ?? '',
+      id,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project image deleted successfully',
+      statusCode: 200,
+    });
   }
   @Delete('manage/project/images/:id')
-  @UseGuards(JwtAuthGuard,RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_DELETE])
   @HttpCode(200)
-  removeImagesAdmin(@Param('id') id: string,
-) {
-    return this.technologyService.remove(undefined,id);
+  async removeImagesAdmin(@Param('id') id: string) {
+    const result = await this.technologyService.remove(undefined, id);
+    return new ResponseDto({
+      data: result,
+      message: 'Project image deleted by admin successfully',
+      statusCode: 200,
+    });
   }
 
-// hết images sẽ đến techStack
-@Post('manage/techStack')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@ApiBearerAuth()
-@HttpCode(200)
-@UseInterceptors(FileInterceptor('image'))
-async createTechStack(createTechStack:CreateTechStackDto,
-  @UploadedFile() file:  Express.Multer.File
-){
-   if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      createTechStack.icon_url =  (await res_images).secure_url;
+  @Post('manage/techStack')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_CREATE])
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('image'))
+  async createTechStack(
+    @Body() createTechStack: CreateTechStackDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      createTechStack.icon_url = (await res_images).secure_url;
     }
-    const result = await this.technologyService.createTechStack(createTechStack);
-    return result;
-}
-@Patch('manage/techStack/:id')
-@UseGuards(JwtAuthGuard,RolesGuard)
-@Roles('admin')
-@ApiBearerAuth()
-@HttpCode(200)
-@UseInterceptors(FileInterceptor('image'))
-async updateTechStack(createTechStack:CreateTechStackDto,
-  @UploadedFile() file:  Express.Multer.File,
-  @Param('id') id:string
-){
-   if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"image");
-      createTechStack.icon_url =  res_images.secure_url;
-      
+    const result =
+      await this.technologyService.createTechStack(createTechStack);
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack created successfully',
+      statusCode: 200,
+    });
+  }
+  @Patch('manage/techStack/:id')
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('image'))
+  async updateTechStack(
+    @Body() createTechStack: CreateTechStackDto,
+    @UploadedFile() file: Express.Multer.File,
+    @Param('id') id: string,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'image',
+      );
+      createTechStack.icon_url = res_images.secure_url;
     }
-    const result = await this.technologyService.updateTechStack(id,createTechStack);
-    return result;
-}
+    const result = await this.technologyService.updateTechStack(
+      id,
+      createTechStack,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack updated successfully',
+      statusCode: 200,
+    });
+  }
 
   @Post('project/:projectId/techStack/:techStackId')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
   async addTechStack(
     @Param('projectId') projectId: string,
     @Param('techStackId') techStackId: string,
-    @Req() req
+    @UserData() userData: AuthorizedMetadata,
   ) {
-    const { userId } = req.user;
-    return this.technologyService.addTechStack(userId, techStackId, projectId);
+    const result = await this.technologyService.addTechStack(
+      userData.userId ?? '',
+      techStackId,
+      projectId,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack added to project successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('project/:projectId/techStack/:techStackId')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
   @HttpCode(200)
   async removeTechStackFromProject(
     @Param('projectId') projectId: string,
     @Param('techStackId') techStackId: string,
-    @Req() req
+    @UserData() userData: AuthorizedMetadata,
   ) {
-    const { userId } = req.user;
-    return this.technologyService.removeTechStackFromProject(userId, techStackId, projectId);
+    const result = await this.technologyService.removeTechStackFromProject(
+      userData.userId ?? '',
+      techStackId,
+      projectId,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack removed from project successfully',
+      statusCode: 200,
+    });
   }
 
   @Post('manage/project/:projectId/techStack/:techStackId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
   async addTechStackAdmin(
     @Param('projectId') projectId: string,
     @Param('techStackId') techStackId: string,
   ) {
-    return this.technologyService.addTechStack(undefined, techStackId, projectId);
+    const result = await this.technologyService.addTechStack(
+      undefined,
+      techStackId,
+      projectId,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack added to project by admin successfully',
+      statusCode: 200,
+    });
   }
 
   @Delete('manage/project/:projectId/techStack/:techStackId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  @ApiBearerAuth()
+  @Authorization({ secured: true })
+  @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
   async removeTechStackFromProjectAdmin(
     @Param('projectId') projectId: string,
     @Param('techStackId') techStackId: string,
   ) {
-    return this.technologyService.removeTechStackFromProject(undefined, techStackId, projectId);
+    const result = await this.technologyService.removeTechStackFromProject(
+      undefined,
+      techStackId,
+      projectId,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack removed from project by admin successfully',
+      statusCode: 200,
+    });
   }
 
-  // --- API Public Lấy danh sách TechStack ---
   @Get('techStack')
   @HttpCode(200)
   async getAllStack() {
-    return this.technologyService.getAllStack();
+    const result = await this.technologyService.getAllStack();
+    return new ResponseDto({
+      data: result,
+      message: 'All tech stacks fetched successfully',
+      statusCode: 200,
+    });
   }
 
-  // --- API Public Lấy chi tiết 1 TechStack ---
   @Get('techStack/:id')
   @HttpCode(200)
   async getTechStackDetail(@Param('id') id: string) {
-    return this.technologyService.getTechStackDetail(id);
+    const result = await this.technologyService.getTechStackDetail(id);
+    return new ResponseDto({
+      data: result,
+      message: 'Tech stack detail fetched successfully',
+      statusCode: 200,
+    });
   }
-
-// làm xong phần của tech, check lại phần project, hình như có logic bị lặp ở chỗ đó.
-// 1 là các logic check sự tồn tại đang bị lấy 1 trường, đây là lỗ hổng trong code.
-// 2 là các logic bị lặp.
-// 3 là các trường dư thừa ở dto khi ép bị dư, làm tốn ram.
-// check ở những common nữa.
-// cần check lại các logic nhận hoặc không nhận với admin và user.
-// vì mình tận dụng funcion nên cần check.
-// mình cần clean lại tí.
 }

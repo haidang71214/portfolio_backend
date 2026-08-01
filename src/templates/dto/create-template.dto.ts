@@ -1,14 +1,24 @@
-import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsNumber, IsBoolean, IsEnum } from 'class-validator';
+import {
+  ApiHideProperty,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsEnum,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
-// Reuse the same enum as in the users schema
 export enum TemplateMajor {
   IT = 'it',
   JOURNALIST = 'journalist',
   DESIGNER = 'designer',
   ECONOMICS = 'economics',
-  OTHER = 'other',  
+  OTHER = 'other',
 }
 
 export class CreateTemplateDto {
@@ -56,7 +66,8 @@ export class CreateTemplateDto {
   price?: number;
 
   @ApiPropertyOptional({
-    description: 'Maximum number of users who can purchase this template (null = unlimited)',
+    description:
+      'Maximum number of users who can purchase this template (null = unlimited)',
     example: 100,
     type: Number,
   })
@@ -66,8 +77,10 @@ export class CreateTemplateDto {
   stockLimit?: number;
 
   @ApiPropertyOptional({
-    description: 'Default theme config as a JSON string (e.g. layout, colors, fonts)',
-    example: '{"layout":"code-grid","primaryColor":"#00FF00","fontFamily":"Fira Code"}',
+    description:
+      'Default theme config as a JSON string (e.g. layout, colors, fonts)',
+    example:
+      '{"layout":"code-grid","primaryColor":"#00FF00","fontFamily":"Fira Code"}',
     type: String,
   })
   @IsString()

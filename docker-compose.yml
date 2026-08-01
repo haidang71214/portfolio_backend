@@ -1,6 +1,19 @@
 version: '3.8'
 
 services:
+  mysql-portfolio:
+    image: mysql:8.0
+    container_name: portfolio_db
+    restart: unless-stopped
+    ports:
+      - "8888:3306" 
+    environment:
+      MYSQL_ROOT_PASSWORD: "11111111"
+      MYSQL_DATABASE: PORTFOLIO
+    volumes:
+      - ./docker/docker_data/mysql_data:/var/lib/mysql
+    networks:
+      - portfolio_net         
   backen-portfolio:
     build: .
     container_name: portfolio_api
@@ -8,21 +21,47 @@ services:
     env_file: .env
     volumes:
       - ./keys:/app/keys
+    depends_on:
+      - mysql-portfolio
     networks:
       - portfolio_net
-
+  redis:
+    image: redis
+    container_name: redis_portfolio
+    ports:
+      - '6380:6379'
+    networks:
+      - portfolio_net
+    restart: unless-stopped
+    volumes:
+      - ./docker/docker_data/redis_portfolio:/data
+    command: redis-server --requirepass 1111111
   nginx:
     image: nginx:alpine
     container_name: portfolio_nginx
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "8080:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backen-portfolio
     networks:
       - portfolio_net
+  keycloak:
+      image: quay.io/keycloak/keycloak:25.0.0
+      container_name: keycloak-portfolio
+      ports:
+        - "2001:8080"
+      environment:
+        KEYCLOAK_ADMIN: admin
+        KEYCLOAK_ADMIN_PASSWORD: admin
+      command: start-dev
+      restart: unless-stopped
+      volumes:
+        - ./docker/docker_data/keycloak_data:/opt/keycloak/data
+      networks:
+        - portfolio_net
 
 
 networks:

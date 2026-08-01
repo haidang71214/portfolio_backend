@@ -1,7 +1,13 @@
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength, MaxLength, IsOptional, IsUrl } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsString,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
 
-// Enum đúng theo bảng DB của bạn
 export enum UserMajor {
   IT = 'it',
   JOURNALIST = 'journalist',
@@ -35,17 +41,20 @@ export class CreateRegisterDto {
   @ApiProperty()
   pass!: string;
 
-  @IsEnum(UserMajor, { message: 'Ngành nghề phải là: it, journalist, designer, economics hoặc other' })
+  @IsEnum(UserMajor, {
+    message:
+      'Ngành nghề phải là: it, journalist, designer, economics hoặc other',
+  })
   @IsNotEmpty()
-  @ApiProperty({enum:UserMajor})
+  @ApiProperty({ enum: UserMajor })
   major!: UserMajor;
 
   @IsEnum(UserRole)
   @IsNotEmpty()
-  @ApiProperty({enum:UserRole})
+  @ApiProperty({ enum: UserRole })
   role!: UserRole;
-  @ApiProperty({type:'string',format:'binary',required:false})
-  images?:any;
+  @ApiProperty({ type: 'string', format: 'binary', required: false })
+  images?: any;
   @ApiHideProperty()
-  avatar_url?:string;
+  avatar_url?: string;
 }

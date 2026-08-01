@@ -1,91 +1,131 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Res, HttpCode, Req, UseGuards, UploadedFile, UseInterceptors } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  HttpCode,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { AuthService } from '../auth/auth.service';
-import { JwtAuthGuard } from '../auth/stratergy/jwt.guard';
-import { RolesGuard } from '../auth/stratergy/role.guard';
-import { Roles } from '../auth/decorator/role.decorator';
+import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
-import { Response } from 'express';
+import { ApiConsumes } from '@nestjs/swagger';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
+import { Permission } from '@prisma/client';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService,
-    private readonly authService:AuthService,
-  private readonly cloudynaryService:CloudUploadService
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly authService: AuthService,
+    private readonly cloudynaryService: CloudUploadService,
   ) {}
-@Post()
-@UseGuards(JwtAuthGuard, RolesGuard) // Thêm Guard vào đây
-@ApiBearerAuth()
-// á à đây còn chưa có images.
-@ApiConsumes('multipart/form-data')
-@UseInterceptors(FileInterceptor('images')) // trường hứng.
-@Roles('admin') // Dùng Decorator để đánh dấu chỉ Admin mới được vào
-async create(@Body() createUserDto: CreateUserDto,
-  @UploadedFile() file:  Express.Multer.File) {
-        if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"images");
-      createUserDto.avartar_url =  (await res_images).secure_url;
+  @Post()
+  @Authorization({ secured: true })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('images'))
+  @Permissons([Permission.USER_CREATE])
+  async create(
+    @Body() createUserDto: CreateUserDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'images',
+      );
+      createUserDto.avartar_url = (await res_images).secure_url;
     }
-  return await this.usersService.create(createUserDto);
-}
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard) // Thêm Guard vào đây
-@Roles('admin')
+    const result = await this.usersService.create(createUserDto);
+    return new ResponseDto({
+      data: result,
+      message: 'Account created successfully',
+      statusCode: 200,
+    });
+  }
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_READ])
   @Get()
   @HttpCode(200)
   async findAll() {
-          return await this.usersService.findAll();
+    const result = await this.usersService.findAll();
+    return new ResponseDto({
+      data: result,
+      message: 'Users fetched successfully',
+      statusCode: 200,
+    });
   }
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_READ])
   @Get(':email')
   @HttpCode(200)
   async findOne(@Param('email') id: string) {
-      const result = await this.usersService.findOne(id);
-      return result
+    const result = await this.usersService.findOne(id);
+    return new ResponseDto({
+      data: result,
+      message: 'User info fetched successfully',
+      statusCode: 200,
+    });
   }
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+
+  @Authorization({ secured: true })
   @HttpCode(200)
   @Patch('me')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('images'))
   async updateMe(
-    @Body() body:UpdateUserDto,
-    @Req() req,
-    @UploadedFile() file: Express.Multer.File 
-  ){
-     const { userId } = req.user;
+    @Body() body: UpdateUserDto,
+    @UserData() userData: AuthorizedMetadata,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
     if (file) {
-      const res_images = await this.cloudynaryService.uploadImage(file, "images");
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'images',
+      );
       body.avartar_url = res_images.secure_url;
     }
-    // 3. Gọi service và truyền đủ 2 tham số
-    const result = await this.usersService.updateMyAccount(userId, body);
-    return result;
+    const result = await this.usersService.updateMyAccount(
+      userData.userId ?? '',
+      body,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'My account updated successfully',
+      statusCode: 200,
+    });
   }
 
-  // tương tự, nhma hình như ở đây có các trường thừa.
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard) // Thêm Guard vào đây
-  @Roles('admin')
+  @Authorization({ secured: true })
+  @Permissons([Permission.USER_UPDATE])
   @Patch(':id')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('images'))
   @HttpCode(200)
   async updateUser(
-    @Param('id') id:string,
-    @Body() body:UpdateUserDto,
-    @UploadedFile() file:  Express.Multer.File
-  ){
-// chỗ này có ảnh với haspass á, cẩn thận tí.
-   if(file){
-      const res_images = await this.cloudynaryService.uploadImage(file,"images");
-      body.avartar_url =  (await res_images).secure_url;
+    @Param('id') id: string,
+    @Body() body: UpdateUserDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (file) {
+      const res_images = await this.cloudynaryService.uploadImage(
+        file,
+        'images',
+      );
+      body.avartar_url = (await res_images).secure_url;
     }
-    const result = await this.usersService.updateUser(id,body)
-    return result;
+    const result = await this.usersService.updateUser(id, body);
+    return new ResponseDto({
+      data: result,
+      message: 'User info updated successfully',
+      statusCode: 200,
+    });
   }
 }

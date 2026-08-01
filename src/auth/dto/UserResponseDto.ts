@@ -1,5 +1,4 @@
-// user-response.dto.ts
-import { Expose, Exclude } from 'class-transformer';
+import { Expose } from 'class-transformer';
 import { UserRole } from './RegisterDto';
 
 export class UserResponseDto {
@@ -12,6 +11,6 @@ export class UserResponseDto {
   @Expose()
   email!: string;
 
-   @Expose()
-   role!:UserRole;
+  @Expose()
+  role!: UserRole;
 }
