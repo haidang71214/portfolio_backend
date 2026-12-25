@@ -1,10 +1,12 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { CONFIGURATION } from '../configurations';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisService.name);
   public readonly redis: Redis;
+  private isDown = false;
   private pendingRequests = new Map<string, Promise<any>>();
 
   constructor() {
@@ -16,8 +18,15 @@ export class RedisService implements OnModuleDestroy {
       maxRetriesPerRequest: null,
     });
 
-    this.redis.on('error', (_err) => {
-      /* suppress redis connection errors */
+    // ioredis reports every retry, so only the changes are worth a line
+    this.redis.on('error', (error: NodeJS.ErrnoException) => {
+      if (this.isDown) return;
+      this.isDown = true;
+      this.logger.error(`Redis is unreachable: ${error.code ?? error.name}`);
+    });
+    this.redis.on('ready', () => {
+      if (this.isDown) this.logger.log('Redis is back');
+      this.isDown = false;
     });
   }
 

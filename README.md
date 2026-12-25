@@ -256,6 +256,15 @@ npm run test:e2e
 
 ---
 
+## 🩺 Monitoring
+
+- `GET /health` checks MySQL, Redis and Keycloak. It answers 200 when all are up and 503 when one is down.
+- Logs are plain text in a terminal and one JSON object per line when written to a file. They hold route patterns, never real URLs, query values or emails.
+- `SLOW_QUERY_MS` (default 300) sets how long a query may take before it is logged.
+- Memory use and request counts are logged every ten minutes.
+
+---
+
 ## 👥 User Roles & Majors
 
 ### Roles
