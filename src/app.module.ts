@@ -14,6 +14,7 @@ import { EconomicsModule } from './economics/economics.module';
 import { TemplatesModule } from './templates/templates.module';
 import { BuilderModule } from './builder/builder.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
+import { SiteModule } from './site/site.module';
 import { CONFIGURATION } from './configurations';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -39,6 +40,7 @@ import { ProcessIdMiddleware } from '@common/middlewares/index';
     TemplatesModule,
     BuilderModule,
     MonitoringModule,
+    SiteModule,
   ],
   controllers: [AppController],
   providers: [
