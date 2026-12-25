@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma, type theme_templates } from '@prisma/client';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { GrantTemplateDto } from './dto/grant-template.dto';
@@ -171,6 +173,23 @@ export class TemplatesService {
   async remove(id: string) {
     const template = await this.findOne(id, true);
 
+    // Delete the row first: when someone still uses the template the database
+    // refuses, and its pictures must survive.
+    let deleted: theme_templates;
+    try {
+      deleted = await this.prisma.theme_templates.delete({ where: { id } });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Đã có người dùng mẫu này. Hãy ẩn nó thay vì xoá.',
+        );
+      }
+      throw error;
+    }
+
     const images = (template.preview_images as string[]) || [];
     if (images.length > 0) {
       const publicIds = images
@@ -185,10 +204,6 @@ export class TemplatesService {
         }
       }
     }
-
-    const deleted = await this.prisma.theme_templates.delete({
-      where: { id },
-    });
 
     await this.redisService.redis.del(RedisKeys.AllTemplates);
     await this.redisService.redis.del(RedisKeys.TemplateDetail(id));
