@@ -146,12 +146,26 @@ function parseTheme(input: unknown): Record<string, unknown> {
   return theme;
 }
 
+const SCENE = /^scene:([\w-]{1,60})$/;
+
+/** Components the page shows: whole blocks, and scenes used as pictures */
 export function customComponentIds(doc: PageDoc): string[] {
-  const ids = doc.blocks
-    .filter((block) => block.type === 'custom')
-    .map((block) => block.props.componentId)
-    .filter((id): id is string => typeof id === 'string');
-  return [...new Set(ids)];
+  const ids = new Set<string>();
+  const findScenes = (value: unknown): void => {
+    if (typeof value === 'string') {
+      const id = SCENE.exec(value)?.[1];
+      if (id) ids.add(id);
+    } else if (value && typeof value === 'object') {
+      Object.values(value).forEach(findScenes);
+    }
+  };
+  for (const { type, props } of doc.blocks) {
+    if (type === 'custom' && typeof props.componentId === 'string') {
+      ids.add(props.componentId);
+    }
+    findScenes(props);
+  }
+  return [...ids];
 }
 
 const RESERVED_SLUGS = new Set(['admin', 'api', 'login', 'new', 'edit', 'me']);
