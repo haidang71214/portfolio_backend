@@ -4,6 +4,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { Permission } from '@prisma/client';
 import { Authorization, Permissons } from '@common/decorators/index';
 import { ResponseDto } from '@common/interfaces/index';
+import { AddressDto } from './address.dto';
 import { FestivalDto } from './festival.dto';
 import { SiteService } from './site.service';
 
@@ -19,6 +20,27 @@ export class SiteController {
     return new ResponseDto({
       data: await this.siteService.getFestivals(),
       message: 'Festivals fetched',
+      statusCode: 200,
+    });
+  }
+
+  @Get('address')
+  @SkipThrottle()
+  async getAddress() {
+    return new ResponseDto({
+      data: { address: await this.siteService.getAddress() },
+      message: 'Address fetched',
+      statusCode: 200,
+    });
+  }
+
+  @Put('admin/address')
+  @Authorization({ secured: true })
+  @Permissons([Permission.THEME_UPDATE])
+  async setAddress(@Body() body: AddressDto) {
+    return new ResponseDto({
+      data: { address: await this.siteService.setAddress(body.address) },
+      message: 'Address saved',
       statusCode: 200,
     });
   }

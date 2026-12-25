@@ -26,12 +26,29 @@ export class SiteService {
       ...(await this.getFestivals()),
       [id]: { enabled, before, days },
     };
-    const value = next as Prisma.InputJsonObject;
-    await this.prisma.site_settings.upsert({
-      where: { id: 'festivals' },
-      create: { id: 'festivals', value },
+    await this.save('festivals', next as Prisma.InputJsonObject);
+    return next;
+  }
+
+  /** Where visitors reach the website. Empty until an admin fills it in. */
+  async getAddress(): Promise<string> {
+    const row = await this.prisma.site_settings.findUnique({
+      where: { id: 'address' },
+    });
+    return typeof row?.value === 'string' ? row.value : '';
+  }
+
+  async setAddress(address: string): Promise<string> {
+    const origin = address && new URL(address).origin;
+    await this.save('address', origin);
+    return origin;
+  }
+
+  private save(id: string, value: Prisma.InputJsonValue) {
+    return this.prisma.site_settings.upsert({
+      where: { id },
+      create: { id, value },
       update: { value },
     });
-    return next;
   }
 }
