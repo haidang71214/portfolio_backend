@@ -14,7 +14,8 @@ async function bootstrap() {
   // A page with hand-drawn components goes past the default 100kb
   app.useBodyParser('json', { limit: '1mb' });
   app.use(cookieParser());
-  app.useGlobalPipes(new ValidationPipe());
+  // Fields no DTO declares are dropped before they reach a service
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   app.enableCors({
     origin: [
       'http://localhost:8080',

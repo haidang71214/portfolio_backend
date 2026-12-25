@@ -2,16 +2,15 @@ import {
   CallHandler,
   ExecutionContext,
   NestInterceptor,
-  HttpStatus,
   HttpException,
   Logger,
 } from '@nestjs/common';
 import { map, catchError, Observable } from 'rxjs';
 import { Request } from 'express';
 import { MetadataKeys } from '@common/constant/index';
-import { HTTP_MESSAGE } from '@common/constant/index';
 import { ResponseDto } from '@common/interfaces/index';
 import { describeError } from '@common/utils/lib/describe-error';
+import { safeError } from '@common/utils/lib/safe-error';
 
 export class ExceptionInterceptor implements NestInterceptor {
   private readonly logger = new Logger(ExceptionInterceptor.name);
@@ -37,39 +36,22 @@ export class ExceptionInterceptor implements NestInterceptor {
       catchError((error) => {
         const durationMs = Date.now() - startTime;
 
-        const message =
-          error?.response?.message ||
-          error?.message ||
-          error ||
-          HTTP_MESSAGE.INTERNAL_SERVER_ERROR;
-        const code =
-          error?.code ||
-          error?.statusCode ||
-          error?.response?.statusCode ||
-          HttpStatus.INTERNAL_SERVER_ERROR;
-        const httpStatusCode =
-          typeof code === 'number' &&
-          Number.isInteger(code) &&
-          code >= 100 &&
-          code < 600
-            ? code
-            : Number(error?.statusCode || error?.response?.statusCode) ||
-              HttpStatus.INTERNAL_SERVER_ERROR;
+        const { status, message } = safeError(error);
 
         // Expected errors already show up as a 4xx line in the request log
-        if (httpStatusCode >= 500) {
+        if (status >= 500) {
           this.logger.error({ requestId: processID, ...describeError(error) });
         }
 
         throw new HttpException(
           new ResponseDto({
             data: null,
-            message,
-            statusCode: code,
+            message: message as string,
+            statusCode: status,
             duration: `${durationMs} ms`,
             processId: processID,
           }),
-          httpStatusCode,
+          status,
         );
       }),
     );

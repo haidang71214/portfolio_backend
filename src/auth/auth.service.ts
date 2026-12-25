@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
@@ -137,14 +138,25 @@ export class AuthService {
 
   async forgotPassword(email: string, language?: string) {
     const user = await this.prisma.users.findUnique({ where: { email } });
-    if (!user) throw new BadRequestException('Chưa có tài khoản nào dùng email này');
+    if (!user)
+      throw new BadRequestException('Chưa có tài khoản nào dùng email này');
 
     const code = Array.from(
       { length: 8 },
       () => CODE_LETTERS[randomInt(CODE_LETTERS.length)],
     ).join('');
     const { redis } = this.redisService;
-    await redis.set(RedisKeys.ResetCode(user.id), code, 'EX', CODE_SECONDS);
+    const saved = await redis.set(
+      RedisKeys.ResetCode(user.id),
+      code,
+      'EX',
+      CODE_SECONDS,
+    );
+    if (!saved) {
+      throw new ServiceUnavailableException(
+        'Chưa gửi được mã lúc này, bạn thử lại sau nhé',
+      );
+    }
     await redis.set(RedisKeys.ResetTries(user.id), 0, 'EX', CODE_SECONDS);
 
     const { subject, html } = resetEmail(code, language);
@@ -192,11 +204,13 @@ export class AuthService {
     return res;
   }
 
-  async Register(body: CreateRegisterDto) {
-    const exists = await this.prisma.users.findFirst({
-      where: { email: body.email },
-    });
+  async assertEmailFree(email: string) {
+    const exists = await this.prisma.users.findFirst({ where: { email } });
     if (exists) throw new ConflictException('Email này đang được sử dụng');
+  }
+
+  async Register(body: CreateRegisterDto) {
+    await this.assertEmailFree(body.email);
 
     const keycloakId = await this.keycloak.createUser({
       email: body.email,
@@ -206,18 +220,28 @@ export class AuthService {
       password: body.pass,
     });
 
-    const { avatar_url, ...userData } = body;
-    const hashedPass = await this.hash.hashPassword(body.pass);
-    const data = await this.prisma.users.create({
-      data: {
-        ...userData,
-        user_id: keycloakId,
-        pass: hashedPass,
-        images_url: avatar_url,
-        role: 'user',
-      },
-      select: this.userSafeSelect,
-    });
+    // Known fields only: a raw body could carry `permissions` or `role`.
+    const data = await this.hash
+      .hashPassword(body.pass)
+      .then((pass) =>
+        this.prisma.users.create({
+          data: {
+            username: body.username,
+            email: body.email,
+            major: body.major,
+            user_id: keycloakId,
+            pass,
+            images_url: body.avatar_url,
+            role: 'user',
+          },
+          select: this.userSafeSelect,
+        }),
+      )
+      .catch(async (error) => {
+        // Otherwise the email is stuck: taken in Keycloak, unknown here.
+        await this.keycloak.deleteUser(keycloakId);
+        throw error;
+      });
 
     await this.redisService.redis.set(
       RedisKeys.UserProfile(data.email),

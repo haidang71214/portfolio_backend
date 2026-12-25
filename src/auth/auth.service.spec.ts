@@ -22,13 +22,20 @@ describe('AuthService with accounts made before Keycloak', () => {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
     update: jest.fn(),
+    create: jest.fn(),
   };
   const keycloak = {
     exchangeUserToken: jest.fn(),
     createUser: jest.fn(),
     setUserPassword: jest.fn(),
+    deleteUser: jest.fn(),
   };
-  const redis = { get: jest.fn(), incr: jest.fn(), del: jest.fn() };
+  const redis = {
+    get: jest.fn(),
+    set: jest.fn(),
+    incr: jest.fn(),
+    del: jest.fn(),
+  };
   const service = new AuthService(
     { users } as any,
     {} as any,
@@ -117,5 +124,30 @@ describe('AuthService with accounts made before Keycloak', () => {
   it('refuses an expired reset code', async () => {
     redis.get.mockResolvedValue(null);
     await expect(reset('K7M2PQ9X')).rejects.toThrow('hết hạn');
+  });
+
+  const newcomer = {
+    username: 'New',
+    email: 'new@x.io',
+    pass: 'secret1',
+    major: 'it',
+    role: 'admin',
+    permissions: ['USER_UPDATE'],
+  } as any;
+
+  it('ignores a role or permissions sent while registering', async () => {
+    users.findFirst.mockResolvedValue(null);
+    users.create.mockResolvedValue({ email: newcomer.email });
+    await service.Register(newcomer);
+    const { data } = users.create.mock.calls[0][0];
+    expect(data.role).toBe('user');
+    expect(data).not.toHaveProperty('permissions');
+  });
+
+  it('frees the email again when saving the account fails', async () => {
+    users.findFirst.mockResolvedValue(null);
+    users.create.mockRejectedValue(new Error('db down'));
+    await expect(service.Register(newcomer)).rejects.toThrow('db down');
+    expect(keycloak.deleteUser).toHaveBeenCalledWith(KEYCLOAK_ID);
   });
 });

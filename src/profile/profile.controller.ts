@@ -19,7 +19,7 @@ import { UpsertSkillDto } from './dto/upsert-skill.dto';
 
 import { ApiConsumes } from '@nestjs/swagger';
 import { UpsertCertificateDto } from './dto/upsert-certificate.dto';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { UpsertExperienceDto } from './dto/experience';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
@@ -271,7 +271,7 @@ export class ProfileController {
   @Post('certificate')
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async createShitCertificate(
     @UserData() userData: AuthorizedMetadata,
@@ -297,7 +297,7 @@ export class ProfileController {
   }
   @Patch('certificate')
   @Authorization({ secured: true })
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   @ApiConsumes('multipart/form-data')
   async certificateUser(
@@ -328,7 +328,7 @@ export class ProfileController {
   @Permissons([Permission.PORTFOLIO_CREATE])
   @HttpCode(200)
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async certificateShitUserAdmin(
     @Param('userId') id: string,
     @Body() dto: UpsertCertificateDto,
@@ -354,7 +354,7 @@ export class ProfileController {
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async certificateUserAdmin(
     @Param('userId') id: string,
     @Body() dto: UpsertCertificateDto,

@@ -13,7 +13,7 @@ import { TemplatesService } from './templates.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { GrantTemplateDto } from './dto/grant-template.dto';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { ImageFiles } from '../shared/image-upload';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
@@ -28,7 +28,7 @@ export class TemplatesController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_CREATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FilesInterceptor('images'))
+  @UseInterceptors(ImageFiles('images'))
   async create(
     @Body() createTemplateDto: CreateTemplateDto,
     @UploadedFiles() files?: Express.Multer.File[],
@@ -72,7 +72,7 @@ export class TemplatesController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FilesInterceptor('images'))
+  @UseInterceptors(ImageFiles('images'))
   async update(
     @Param('id') id: string,
     @Body() updateTemplateDto: UpdateTemplateDto,

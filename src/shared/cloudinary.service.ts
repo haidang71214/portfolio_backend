@@ -1,29 +1,41 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { UploadApiResponse } from 'cloudinary';
+import { prepareImage } from '../builder/image-file';
 
 @Injectable()
 export class CloudUploadService {
+  private readonly logger = new Logger(CloudUploadService.name);
+
   constructor(@Inject('CLOUDINARY') private readonly cloudinary) {}
   async uploadImage(
     file: Express.Multer.File,
     folder: string,
   ): Promise<UploadApiResponse> {
+    const { buffer } = prepareImage(file);
     return new Promise((resolve, reject) => {
       const uploadStream = this.cloudinary.uploader.upload_stream(
         { folder },
-
         (error: any, result: UploadApiResponse) => {
-          if (error) {
-            reject(error);
-            throw new Error('Lỗi');
-          } else {
-            resolve(result);
-          }
+          if (!error) return resolve(result);
+          this.logger.error(
+            `Cloudinary upload failed: ${error.message ?? error.code}`,
+          );
+          reject(
+            new BadGatewayException(
+              'Chưa tải được ảnh lên, bạn thử lại sau nhé',
+            ),
+          );
         },
       );
-      uploadStream.end(file.buffer);
+      uploadStream.end(buffer);
     });
   }
+
   async deleteImage(publicId: string): Promise<any> {
     try {
       publicId = publicId.replace(/%20/g, ' ');
@@ -36,44 +48,6 @@ export class CloudUploadService {
       }
     } catch (error) {
       throw new Error('Error deleting image from Cloudinary', { cause: error });
-    }
-  }
-
-  async uploadVideo(
-    file: Express.Multer.File,
-    folder: string,
-  ): Promise<UploadApiResponse> {
-    return new Promise((resolve, reject) => {
-      const uploadStream = this.cloudinary.uploader.upload_stream(
-        {
-          folder,
-          resource_type: 'video',
-        },
-        (error: any, result: UploadApiResponse) => {
-          if (error) {
-            reject(error);
-            throw new Error('Lỗi');
-          } else {
-            resolve(result);
-          }
-        },
-      );
-      uploadStream.end(file.buffer);
-    });
-  }
-
-  async deleteVideo(publicId: string): Promise<any> {
-    try {
-      publicId = publicId.replace(/%20/g, ' ');
-
-      const result = await this.cloudinary.api.delete_resources([publicId], {
-        resource_type: 'video',
-      });
-      if (result.deleted[publicId] === 'not_found') {
-        throw new Error(`Video with public ID "${publicId}" not found.`);
-      }
-    } catch (error) {
-      throw new Error('Error deleting video from Cloudinary', { cause: error });
     }
   }
 
@@ -104,16 +78,6 @@ export class CloudUploadService {
     files: Express.Multer.File[],
     folder: string,
   ): Promise<UploadApiResponse[]> {
-    try {
-      const uploadPromises = files.map((file) =>
-        this.uploadImage(file, folder),
-      );
-      const uploadResults = await Promise.all(uploadPromises);
-      return uploadResults;
-    } catch (error) {
-      throw new Error('Error uploading multiple images to Cloudinary', {
-        cause: error,
-      });
-    }
+    return Promise.all(files.map((file) => this.uploadImage(file, folder)));
   }
 }

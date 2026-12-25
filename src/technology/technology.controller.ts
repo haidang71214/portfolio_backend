@@ -9,6 +9,7 @@ import {
   UseInterceptors,
   UploadedFile,
   HttpCode,
+  NotFoundException,
 } from '@nestjs/common';
 import { TechnologyService } from './technology.service';
 
@@ -16,7 +17,7 @@ import { CreateProjectDto } from './dto/CreateProject';
 
 import { UpdateProjectDto } from './dto/UpdateProject';
 
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { createAndUpdateImages } from './dto/create-technology.dto';
 import { CreateTechStackDto } from './dto/createTechStack';
@@ -24,6 +25,12 @@ import { RedisService } from '../redis/redis.service';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
 import { Permission } from '@prisma/client';
+
+/** Hidden projects are for their owner and for admins */
+const canSeeHidden = (
+  viewer: AuthorizedMetadata | undefined,
+  owner: string | null,
+) => !!viewer && (viewer.userId === owner || viewer.user?.role === 'admin');
 
 @Controller('technology')
 export class TechnologyController {
@@ -36,7 +43,7 @@ export class TechnologyController {
   @Post('project')
   @Authorization({ secured: true })
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async createProjectUser(
     @Body() createTechnologyDto: CreateProjectDto,
     @UserData() userData: AuthorizedMetadata,
@@ -63,7 +70,7 @@ export class TechnologyController {
   @Patch('project/:id')
   @Authorization({ secured: true })
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async updateProject(
     @Param('id') id: string,
     @Body() dto: UpdateProjectDto,
@@ -109,7 +116,7 @@ export class TechnologyController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_CREATE])
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async createProjectAdmin(
     @Body() createTechnologyDto: CreateProjectDto,
     @Param('userId') userId: string,
@@ -135,8 +142,15 @@ export class TechnologyController {
 
   @Get('project/user/:userId')
   @HttpCode(200)
-  async findAll(@Param('userId') id: string) {
-    const result = await this.technologyService.findAll(id);
+  @Authorization({ optional: true })
+  async findAll(
+    @Param('userId') id: string,
+    @UserData({ optional: true }) viewer?: AuthorizedMetadata,
+  ) {
+    const all = await this.technologyService.findAll(id);
+    const result = canSeeHidden(viewer, id)
+      ? all
+      : all.filter((project) => project.is_active);
     return new ResponseDto({
       data: result,
       message: 'All projects fetched successfully',
@@ -145,8 +159,15 @@ export class TechnologyController {
   }
 
   @Get('project/:id')
-  async findOne(@Param('id') id: string) {
+  @Authorization({ optional: true })
+  async findOne(
+    @Param('id') id: string,
+    @UserData({ optional: true }) viewer?: AuthorizedMetadata,
+  ) {
     const result = await this.technologyService.findOne(id);
+    if (!result.is_active && !canSeeHidden(viewer, result.user_id)) {
+      throw new NotFoundException('Không tìm thấy dự án');
+    }
     return new ResponseDto({
       data: result,
       message: 'Project fetched successfully',
@@ -157,7 +178,7 @@ export class TechnologyController {
   @Post('project/images/:projectId')
   @Authorization({ secured: true })
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async update(
     @Param('projectId') id: string,
     @Body() updateTechnologyDto: createAndUpdateImages,
@@ -185,11 +206,11 @@ export class TechnologyController {
     });
   }
 
-  @Post('project/images/:projectId')
+  @Post('manage/project/images/:projectId')
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async adminUpdate(
     @Param('projectId') id: string,
     @Body() updateTechnologyDto: createAndUpdateImages,
@@ -249,7 +270,7 @@ export class TechnologyController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_CREATE])
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async createTechStack(
     @Body() createTechStack: CreateTechStackDto,
     @UploadedFile() file: Express.Multer.File,
@@ -273,7 +294,7 @@ export class TechnologyController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   async updateTechStack(
     @Body() createTechStack: CreateTechStackDto,
     @UploadedFile() file: Express.Multer.File,

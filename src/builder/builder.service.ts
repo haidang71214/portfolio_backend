@@ -17,6 +17,7 @@ import {
   slugFrom,
 } from './page-doc';
 import { prepareImage } from './image-file';
+import { publicData, publicDoc } from './public-page';
 
 const EMPTY_PAGE: PageDoc = {
   version: 1,
@@ -138,11 +139,12 @@ export class BuilderService {
     if (!page || !page.is_public || !page.published) {
       throw new NotFoundException('Portfolio này không tồn tại hoặc đang tắt');
     }
+    const doc = publicDoc(page.published as unknown as PageDoc);
     return {
       slug: page.slug,
       publishedAt: page.published_at,
-      doc: page.published,
-      data: await this.getPortfolioData(page.user_id),
+      doc,
+      data: publicData(await this.getPortfolioData(page.user_id), doc),
     };
   }
 

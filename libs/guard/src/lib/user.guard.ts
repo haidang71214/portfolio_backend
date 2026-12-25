@@ -134,13 +134,15 @@ export class UserGuard implements CanActivate, OnModuleInit {
       const ttl = payload.exp
         ? payload.exp - Math.floor(Date.now() / 1000)
         : 3600;
+      // Short, so that a changed role or permission takes effect within a minute
+      const cacheFor = Math.min(ttl, 60);
 
-      if (ttl > 0) {
+      if (cacheFor > 0) {
         await this.redis.set(
           cacheKey,
           JSON.stringify(authorizeResponse),
           'EX',
-          ttl,
+          cacheFor,
         );
       }
 

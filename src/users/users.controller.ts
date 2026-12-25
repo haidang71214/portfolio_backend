@@ -16,7 +16,7 @@ import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiConsumes } from '@nestjs/swagger';
 import { CloudUploadService } from '../shared/cloudinary.service';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
 import { Permission } from '@prisma/client';
 
@@ -30,7 +30,7 @@ export class UsersController {
   @Post()
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('images'))
+  @UseInterceptors(ImageFile('images'))
   @Permissons([Permission.USER_CREATE])
   async create(
     @Body() createUserDto: CreateUserDto,
@@ -79,7 +79,7 @@ export class UsersController {
   @HttpCode(200)
   @Patch('me')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('images'))
+  @UseInterceptors(ImageFile('images'))
   async updateMe(
     @Body() body: UpdateUserDto,
     @UserData() userData: AuthorizedMetadata,
@@ -107,7 +107,7 @@ export class UsersController {
   @Permissons([Permission.USER_UPDATE])
   @Patch(':id')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('images'))
+  @UseInterceptors(ImageFile('images'))
   @HttpCode(200)
   async updateUser(
     @Param('id') id: string,
