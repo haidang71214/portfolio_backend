@@ -12,6 +12,7 @@ import { RedisModule } from './redis/redis.module';
 import { JournalistModule } from './journalist/journalist.module';
 import { EconomicsModule } from './economics/economics.module';
 import { TemplatesModule } from './templates/templates.module';
+import { BuilderModule } from './builder/builder.module';
 import { CONFIGURATION } from './configurations';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -35,6 +36,7 @@ import { ProcessIdMiddleware } from '@common/middlewares/index';
     JournalistModule,
     EconomicsModule,
     TemplatesModule,
+    BuilderModule,
   ],
   controllers: [AppController],
   providers: [
