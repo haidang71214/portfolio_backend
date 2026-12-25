@@ -3,15 +3,20 @@ import { UsersService } from './users.service';
 describe('UsersService', () => {
   const prisma = {
     users: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ email: 'b@x.io' }),
       update: jest.fn().mockResolvedValue({ email: 'a@x.io' }),
       findUniqueOrThrow: jest.fn().mockResolvedValue({ user_id: 'kc-1' }),
     },
   };
-  const keycloak = { setUserPassword: jest.fn() };
+  const keycloak = {
+    setUserPassword: jest.fn(),
+    createUser: jest.fn().mockResolvedValue('kc-9'),
+  };
   const service = new UsersService(
     prisma as any,
     { hashPassword: () => Promise.resolve('hashed') } as any,
-    { redis: { del: jest.fn() } } as any,
+    { redis: { del: jest.fn(), set: jest.fn() } } as any,
     keycloak as any,
   );
 
@@ -37,5 +42,21 @@ describe('UsersService', () => {
 
     expect(keycloak.setUserPassword).toHaveBeenCalledWith('kc-1', 'secret2');
     expect(prisma.users.update.mock.calls[0][0].data.pass).toBe('hashed');
+  });
+
+  it('creates the login in Keycloak for accounts made by an admin', async () => {
+    await service.create({
+      email: 'b@x.io',
+      username: 'binh',
+      password: 'secret1',
+      role: 'user',
+      major: 'it',
+      user_id: 'someone-else',
+    } as any);
+
+    expect(keycloak.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'b@x.io', password: 'secret1' }),
+    );
+    expect(prisma.users.create.mock.calls[0][0].data.user_id).toBe('kc-9');
   });
 });

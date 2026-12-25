@@ -35,11 +35,18 @@ export class UsersService {
         where: { email: createUserDto.email },
       })
     ) {
-      throw new ConflictException('Email Already Exitst');
+      throw new ConflictException('Email này đang được sử dụng');
     }
+    // Login checks Keycloak, so an account that only exists here can never log in.
+    const keycloakId = await this.keycloak.createUser({
+      email: createUserDto.email,
+      firstName: createUserDto.username,
+      lastName: createUserDto.username,
+      password: createUserDto.password,
+    });
     const res = await this.prisma.users.create({
       data: {
-        user_id: createUserDto.user_id || '',
+        user_id: keycloakId,
         email: createUserDto.email,
         images_url: createUserDto.avartar_url || null,
         pass: await this.hasCode.hashPassword(createUserDto.password),
