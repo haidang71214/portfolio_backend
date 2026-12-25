@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
@@ -6,7 +7,9 @@ import cookieParser from 'cookie-parser';
 import { CONFIGURATION } from './configurations';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // A page with hand-drawn components goes past the default 100kb
+  app.useBodyParser('json', { limit: '1mb' });
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe());
   app.enableCors({

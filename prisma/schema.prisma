@@ -116,6 +116,45 @@ model users {
   journalist_articles   journalist_articles[]
   business_achievements business_achievements[]
   economic_research     economic_research[]
+  portfolio_page        portfolio_pages?
+  custom_components     custom_components[]
+}
+
+// Trang portfolio ghép từ các khối: draft là bản đang sửa, published là bản người ngoài xem
+model portfolio_pages {
+  id           String    @id @default(uuid())
+  user_id      String    @unique @db.VarChar(36)
+  slug         String    @unique @db.VarChar(40)
+  draft        Json
+  published    Json?
+  is_public    Boolean   @default(true)
+  version      Int       @default(1)
+  published_at DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  user         users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+// Component người dùng tự vẽ trong app (design) hoặc tải file lên (image_url)
+model custom_components {
+  id         String   @id @default(uuid())
+  user_id    String   @db.VarChar(36)
+  name       String   @db.VarChar(80)
+  kind       CustomComponentKind
+  design     Json?
+  image_url  String?  @db.VarChar(500)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user       users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+}
+
+enum CustomComponentKind {
+  DESIGN
+  UPLOAD
 }
 
 model theme_templates {
