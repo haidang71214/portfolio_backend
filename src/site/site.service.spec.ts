@@ -28,4 +28,11 @@ describe('SiteService', () => {
       'Không có dịp lễ này',
     );
   });
+
+  it('keeps only the origin of the address and can clear it', async () => {
+    expect(await service.setAddress('https://den.vn/trang?a=1')).toBe(
+      'https://den.vn',
+    );
+    expect(await service.setAddress('')).toBe('');
+  });
 });
