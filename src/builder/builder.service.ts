@@ -121,6 +121,7 @@ export class BuilderService {
         data: {
           slug: dto.slug === undefined ? undefined : parseSlug(dto.slug),
           is_public: dto.isPublic,
+          count_visits: dto.countVisits,
         },
       });
     } catch (error) {
@@ -143,6 +144,7 @@ export class BuilderService {
     return {
       slug: page.slug,
       publishedAt: page.published_at,
+      countVisits: page.count_visits,
       doc,
       data: publicData(await this.getPortfolioData(page.user_id), doc),
     };
@@ -341,6 +343,7 @@ export class BuilderService {
     return {
       slug: page.slug,
       isPublic: page.is_public,
+      countVisits: page.count_visits,
       version: page.version,
       draft: page.draft,
       publishedAt: page.published_at,

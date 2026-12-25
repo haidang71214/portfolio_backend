@@ -15,6 +15,7 @@ import { TemplatesModule } from './templates/templates.module';
 import { BuilderModule } from './builder/builder.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { SiteModule } from './site/site.module';
+import { StatsModule } from './stats/stats.module';
 import { CONFIGURATION } from './configurations';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -41,6 +42,7 @@ import { ProcessIdMiddleware } from '@common/middlewares/index';
     BuilderModule,
     MonitoringModule,
     SiteModule,
+    StatsModule,
   ],
   controllers: [AppController],
   providers: [
