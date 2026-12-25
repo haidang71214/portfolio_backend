@@ -1,4 +1,11 @@
-import { IsOptional, IsString, IsUUID, IsDateString, IsNotEmpty } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  IsDateString,
+  IsNotEmpty,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpsertExperienceDto {
@@ -47,6 +54,7 @@ export class UpsertExperienceDto {
     format: 'date',
     nullable: true,
   })
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsOptional()
   @IsDateString()
   end_date?: string;

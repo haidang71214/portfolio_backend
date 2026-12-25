@@ -4,7 +4,6 @@ import {
   ExecutionContext,
   Logger,
   UnauthorizedException,
-  ForbiddenException,
   OnModuleInit,
   Inject,
 } from '@nestjs/common';
@@ -12,7 +11,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
-import { JwksClient } from 'jwks-rsa';
+import { JwksClient, SigningKeyNotFoundError } from 'jwks-rsa';
 import type { Redis } from 'ioredis';
 import { MetadataKeys, REDIS_PROVIDER } from '@common/constant/index';
 import { PrismaService } from '../../../../src/prisma/prisma.service';
@@ -50,16 +49,21 @@ export class UserGuard implements CanActivate, OnModuleInit {
   canActivate(
     context: ExecutionContext,
   ): boolean | Promise<boolean> | Observable<boolean> {
-    const authOptions = this.reflector.get<{ secured: boolean }>(
-      MetadataKeys.SECURED,
-      context.getHandler(),
-    );
+    const authOptions = this.reflector.get<{
+      secured: boolean;
+      optional?: boolean;
+    }>(MetadataKeys.SECURED, context.getHandler());
+
+    const request = context.switchToHttp().getRequest();
 
     if (!authOptions?.secured) {
+      if (authOptions?.optional && this.extractToken(request)) {
+        // Public route: a bad token only means the caller is anonymous.
+        return this.verifyToken(request).catch(() => true);
+      }
       return true;
     }
 
-    const request = context.switchToHttp().getRequest();
     return this.verifyToken(request);
   }
 
@@ -144,7 +148,14 @@ export class UserGuard implements CanActivate, OnModuleInit {
     } catch (error: any) {
       this.logger.error(`Token verification failed: ${error.message}`);
       if (error instanceof UnauthorizedException) throw error;
-      throw new ForbiddenException(error.message || 'Invalid or expired token');
+      // 401 (not 403) so the client knows it should refresh its access token.
+      if (
+        error instanceof jwt.JsonWebTokenError ||
+        error instanceof SigningKeyNotFoundError
+      ) {
+        throw new UnauthorizedException(error.message);
+      }
+      throw error;
     }
   }
 

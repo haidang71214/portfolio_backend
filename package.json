@@ -110,7 +110,10 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@common/([^/]+)/(.*)$": "<rootDir>/../libs/$1/src/$2"
+    }
   },
   "nx": {},
   "lint-staged": {

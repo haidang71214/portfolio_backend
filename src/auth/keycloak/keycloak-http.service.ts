@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   ConflictException,
+  UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
 import axios, { AxiosInstance } from 'axios';
@@ -103,9 +104,67 @@ export class KeyCloakHttpService {
       return data;
     } catch (error: any) {
       const errorDetail = error.response?.data || error.message;
+      if (errorDetail?.error === 'invalid_grant') {
+        throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      }
       throw new InternalServerErrorException({
         message: 'Failed to exchange Keycloak user token',
         detail: errorDetail,
+      });
+    }
+  }
+
+  async refreshUserToken(
+    refreshToken: string,
+  ): Promise<ExchangeUserTokenResponse> {
+    try {
+      const body = new URLSearchParams();
+      body.append('client_id', this.clientId);
+      body.append('client_secret', this.clientSecret);
+      body.append('grant_type', 'refresh_token');
+      body.append('refresh_token', refreshToken);
+      const { data } = await this.axiosInstance.post<ExchangeUserTokenResponse>(
+        `/realms/${this.realm}/protocol/openid-connect/token`,
+        body,
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
+      );
+      return data;
+    } catch (error: any) {
+      const errorDetail = error.response?.data || error.message;
+      if (errorDetail?.error === 'invalid_grant') {
+        throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
+      }
+      throw new InternalServerErrorException({
+        message: 'Failed to refresh Keycloak user token',
+        detail: errorDetail,
+      });
+    }
+  }
+
+  async revokeUserSession(refreshToken: string): Promise<void> {
+    const body = new URLSearchParams();
+    body.append('client_id', this.clientId);
+    body.append('client_secret', this.clientSecret);
+    body.append('refresh_token', refreshToken);
+    await this.axiosInstance.post(
+      `/realms/${this.realm}/protocol/openid-connect/logout`,
+      body,
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
+    );
+  }
+
+  async setUserPassword(keycloakId: string, password: string): Promise<void> {
+    const { access_token: accessToken } = await this.exchangeClientToken();
+    try {
+      await this.axiosInstance.put(
+        `/admin/realms/${this.realm}/users/${keycloakId}/reset-password`,
+        { type: 'password', value: password, temporary: false },
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+      );
+    } catch (error: any) {
+      throw new InternalServerErrorException({
+        message: 'Failed to update password in Keycloak',
+        detail: error.response?.data || error.message,
       });
     }
   }

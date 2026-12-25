@@ -161,6 +161,10 @@ model user_portfolios {
   custom_config Json?
   title         String?
   bio           String?         @db.Text
+  github        String?         @db.VarChar(255)
+  linkedin      String?         @db.VarChar(255)
+  website       String?         @db.VarChar(255)
+  location      String?         @db.VarChar(150)
   theme         theme_templates @relation(fields: [theme_id], references: [id])
   user          users           @relation(fields: [user_id], references: [id])
 }

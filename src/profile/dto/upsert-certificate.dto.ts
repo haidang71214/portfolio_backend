@@ -5,6 +5,7 @@ import {
   IsDateString,
   IsNotEmpty,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 
 export class UpsertCertificateDto {
@@ -42,6 +43,7 @@ export class UpsertCertificateDto {
     type: String,
     format: 'date',
   })
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsOptional()
   @IsDateString()
   issue_date?: string;
@@ -54,6 +56,7 @@ export class UpsertCertificateDto {
     format: 'date',
     nullable: true,
   })
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsOptional()
   @IsDateString()
   expiration_date?: string;

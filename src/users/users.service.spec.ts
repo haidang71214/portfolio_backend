@@ -1,0 +1,41 @@
+import { UsersService } from './users.service';
+
+describe('UsersService', () => {
+  const prisma = {
+    users: {
+      update: jest.fn().mockResolvedValue({ email: 'a@x.io' }),
+      findUniqueOrThrow: jest.fn().mockResolvedValue({ user_id: 'kc-1' }),
+    },
+  };
+  const keycloak = { setUserPassword: jest.fn() };
+  const service = new UsersService(
+    prisma as any,
+    { hashPassword: () => Promise.resolve('hashed') } as any,
+    { redis: { del: jest.fn() } } as any,
+    keycloak as any,
+  );
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('ignores columns that users must not set themselves', async () => {
+    await service.updateMyAccount('u1', {
+      username: 'dang',
+      permissions: ['USER_UPDATE'],
+      role: 'admin',
+      user_id: 'kc-2',
+    } as any);
+
+    const { data } = prisma.users.update.mock.calls[0][0];
+    expect(data.username).toBe('dang');
+    expect(data).not.toHaveProperty('permissions');
+    expect(data).not.toHaveProperty('role');
+    expect(data).not.toHaveProperty('user_id');
+  });
+
+  it('changes the password in Keycloak as well', async () => {
+    await service.updateMyAccount('u1', { password: 'secret2' });
+
+    expect(keycloak.setUserPassword).toHaveBeenCalledWith('kc-1', 'secret2');
+    expect(prisma.users.update.mock.calls[0][0].data.pass).toBe('hashed');
+  });
+});

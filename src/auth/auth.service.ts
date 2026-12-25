@@ -2,11 +2,14 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { v4 as uuidv4 } from 'uuid';
+import * as jwt from 'jsonwebtoken';
 import { CreateRegisterDto } from './dto/RegisterDto';
 import { HashService } from '../hash/Hash.Service';
 import { ResetPasswordDto } from './dto/ResetPassDto';
@@ -17,6 +20,8 @@ import { LoginDto } from './dto/LoginDto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: EmailService,
@@ -33,18 +38,43 @@ export class AuthService {
     role: true,
     major: true,
     created_at: true,
-    pass: true,
   };
 
   async login(data: LoginDto) {
     const response = await this.keycloak.exchangeUserToken(data);
+    // The token comes straight from Keycloak, so it only needs decoding here.
+    const payload = jwt.decode(response.access_token) as jwt.JwtPayload;
+    const user = await this.prisma.users.findFirst({
+      where: { user_id: payload.sub },
+      select: this.userSafeSelect,
+    });
+    if (!user) {
+      throw new UnauthorizedException('Tài khoản chưa có trong hệ thống');
+    }
+    return {
+      accessToken: response.access_token,
+      refreshToken: response.refresh_token,
+      user,
+    };
+  }
+
+  async extendToken(refreshToken: string | undefined) {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Không có refresh token');
+    }
+    const response = await this.keycloak.refreshUserToken(refreshToken);
     return {
       accessToken: response.access_token,
       refreshToken: response.refresh_token,
     };
   }
 
-  async LogoutService(id: string) {
+  async LogoutService(id: string, refreshToken?: string) {
+    if (refreshToken) {
+      await this.keycloak.revokeUserSession(refreshToken).catch((error) => {
+        this.logger.warn(`Keycloak logout failed: ${error.message}`);
+      });
+    }
     const findUser = await this.prisma.users.findFirst({ where: { id } });
     if (!findUser) throw new NotFoundException('User not found');
     await this.prisma.users.update({
@@ -75,23 +105,24 @@ export class AuthService {
   async resetPassword(reset: ResetPasswordDto) {
     const user = await this.prisma.users.findFirst({
       where: { email: reset.email },
-      select: { email: true, resetToken: true, id: true },
+      select: { email: true, resetToken: true, id: true, user_id: true },
     });
     if (!user) throw new NotFoundException('Không tìm thấy user');
     if (user.email !== reset.email || user.resetToken !== reset.resetToken) {
       throw new BadRequestException('Sai resetToken');
     }
 
+    // Login checks Keycloak, so the password has to change there too.
+    await this.keycloak.setUserPassword(user.user_id, reset.newPassWord);
     const hashed = await this.hash.hashPassword(reset.newPassWord);
     const res = await this.prisma.users.update({
       where: { id: user.id },
-      data: { pass: hashed },
+      data: { pass: hashed, resetToken: null },
+      select: this.userSafeSelect,
     });
 
     await this.redisService.redis.del(RedisKeys.UserProfile(res.email));
-    const results = { ...res };
-    delete (results as Record<string, unknown>)['pass'];
-    return { data: results };
+    return res;
   }
 
   async Register(body: CreateRegisterDto) {
@@ -103,7 +134,8 @@ export class AuthService {
     const keycloakId = await this.keycloak.createUser({
       email: body.email,
       firstName: body.username,
-      lastName: '',
+      // Keycloak refuses to log in accounts whose last name is empty.
+      lastName: body.username,
       password: body.pass,
     });
 
@@ -137,8 +169,6 @@ export class AuthService {
       select: this.userSafeSelect,
     });
     if (!user) throw new NotFoundException('User not found');
-    const result = { ...user };
-    delete (result as Record<string, unknown>)['pass'];
-    return result;
+    return user;
   }
 }

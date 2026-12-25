@@ -86,13 +86,13 @@ export class JournalistService {
     if (updateJournalistDto.title !== undefined)
       updateData.title = updateJournalistDto.title;
     if (updateJournalistDto.summary !== undefined)
-      updateData.summary = updateJournalistDto.summary;
+      updateData.summary = updateJournalistDto.summary || null;
     if (updateJournalistDto.contentUrl !== undefined)
       updateData.content_url = updateJournalistDto.contentUrl;
     if (updateJournalistDto.publisherName !== undefined)
       updateData.publisher_name = updateJournalistDto.publisherName;
     if (updateJournalistDto.category !== undefined)
-      updateData.category = updateJournalistDto.category;
+      updateData.category = updateJournalistDto.category || null;
     if (updateJournalistDto.publishedAt !== undefined) {
       updateData.published_at = updateJournalistDto.publishedAt
         ? new Date(updateJournalistDto.publishedAt)

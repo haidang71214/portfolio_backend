@@ -4,13 +4,14 @@ import {
   Post,
   Body,
   HttpCode,
+  Req,
   Res,
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Express } from 'express';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { CreateRegisterDto } from './dto/RegisterDto';
 import { ApiConsumes } from '@nestjs/swagger';
 import { Authorization, UserData } from '@common/decorators/index';
@@ -20,6 +21,10 @@ import { CloudUploadService } from '../shared/cloudinary.service';
 import { ForgotPasswordDto } from './dto/ForgotPassDto';
 import { ResetPasswordDto } from './dto/ResetPassDto';
 import { LoginDto } from './dto/LoginDto';
+
+const REFRESH_COOKIE = 'refreshToken';
+const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -27,14 +32,18 @@ export class AuthController {
     private readonly cloudynaryService: CloudUploadService,
   ) {}
 
+  private setRefreshCookie(res: Response, refreshToken: string) {
+    res.cookie(REFRESH_COOKIE, refreshToken, {
+      httpOnly: true,
+      maxAge: REFRESH_COOKIE_MAX_AGE,
+    });
+  }
+
   @Post('login')
   @HttpCode(200)
   async Login(@Res() res: Response, @Body() body: LoginDto) {
     const response = await this.authService.login(body);
-    res.cookie('refreshToken', response.refreshToken, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    this.setRefreshCookie(res, response.refreshToken);
 
     return res.status(200).json(
       new ResponseDto({
@@ -44,6 +53,23 @@ export class AuthController {
       }),
     );
   }
+  @Post('extend-token')
+  @HttpCode(200)
+  async extendToken(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { accessToken, refreshToken } = await this.authService.extendToken(
+      req.cookies?.[REFRESH_COOKIE],
+    );
+    this.setRefreshCookie(res, refreshToken);
+    return new ResponseDto({
+      data: { accessToken },
+      message: 'Token refreshed successfully',
+      statusCode: 200,
+    });
+  }
+
   @Post('register')
   @HttpCode(200)
   @ApiConsumes('multipart/form-data')
@@ -92,8 +118,16 @@ export class AuthController {
   @Authorization({ secured: true })
   @Post('logout')
   @HttpCode(200)
-  async logout(@UserData() userData: AuthorizedMetadata) {
-    const result = await this.authService.LogoutService(userData.userId ?? '');
+  async logout(
+    @UserData() userData: AuthorizedMetadata,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.LogoutService(
+      userData.userId ?? '',
+      req.cookies?.[REFRESH_COOKIE],
+    );
+    res.clearCookie(REFRESH_COOKIE, { httpOnly: true });
     return new ResponseDto({
       data: result,
       message: 'Logged out successfully',

@@ -14,23 +14,25 @@
 
 ```json
 {
-  "email": "user@example.com",
+  "username": "user@example.com",
   "password": "yourpassword"
 }
 ```
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
 | :--- | :--- | :---: | :--- |
-| `email` | `string` | ✅ | Định dạng email hợp lệ |
+| `username` | `string` | ✅ | Email đã dùng để đăng ký |
 | `password` | `string` | ✅ | Mật khẩu của tài khoản |
 
 ### Response — Thành công `200 OK`
 
 ```json
 {
-  "response": {
-    "token": "eyJhbGciOiJSUzI1NiJ9...",
-    "refreshToken": "eyJhbGciOiJSUzI1NiJ9...",
+  "message": "Logged in successfully",
+  "statusCode": 200,
+  "data": {
+    "accessToken": "eyJhbGciOiJSUzI1NiJ9...",
+    "refreshToken": "eyJhbGciOiJIUzUxMiJ9...",
     "user": {
       "id": "550e8400-e29b-41d4-a716-446655440000",
       "username": "haidang712",
@@ -45,15 +47,14 @@
 ```
 
 > **Lưu ý quan trọng:**  
-> - `token` là **Access Token** — hết hạn sau **1 giờ**. FE lưu vào `localStorage` hoặc memory.  
+> - `accessToken` do Keycloak cấp, thời hạn theo cấu hình realm (mặc định 5 phút). Hết hạn thì gọi `POST /auth/extend-token` (gửi kèm cookie) để lấy `data.accessToken` mới.
 > - `refreshToken` được server **tự động set vào HttpOnly Cookie** (`refreshToken`) — FE không cần xử lý thủ công, trình duyệt tự gửi kèm.
 
 ### Response — Lỗi
 
 | HTTP Code | Trường hợp | Message |
 | :--- | :--- | :--- |
-| `404 Not Found` | Email không tồn tại trong hệ thống | `"user đéo có trong hệ thống"` |
-| `400 Bad Request` | Sai mật khẩu | `"sai pass rồi bé ơi"` |
+| `401 Unauthorized` | Sai email hoặc mật khẩu | `"Email hoặc mật khẩu không đúng"` |
 
 ---
 

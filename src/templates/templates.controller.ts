@@ -42,7 +42,8 @@ export class TemplatesController {
   }
 
   @Get()
-  async findAll(@UserData() userData?: AuthorizedMetadata) {
+  @Authorization({ optional: true })
+  async findAll(@UserData({ optional: true }) userData?: AuthorizedMetadata) {
     const isAdmin = userData?.user?.role === 'admin';
     const result = await this.templatesService.findAll(isAdmin);
     return new ResponseDto({
@@ -53,9 +54,10 @@ export class TemplatesController {
   }
 
   @Get(':id')
+  @Authorization({ optional: true })
   async findOne(
     @Param('id') id: string,
-    @UserData() userData?: AuthorizedMetadata,
+    @UserData({ optional: true }) userData?: AuthorizedMetadata,
   ) {
     const isAdmin = userData?.user?.role === 'admin';
     const result = await this.templatesService.findOne(id, isAdmin);

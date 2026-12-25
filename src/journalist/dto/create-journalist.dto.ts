@@ -1,5 +1,18 @@
-import { ApiHideProperty, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsUrl, IsDateString, IsEnum, IsArray } from 'class-validator';
+import {
+  ApiHideProperty,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsUrl,
+  IsDateString,
+  IsEnum,
+  IsArray,
+} from 'class-validator';
 import { JournalistCategory, JournalistTag } from '../enums/journalist.enum';
 
 export class CreateJournalistDto {
@@ -14,7 +27,8 @@ export class CreateJournalistDto {
 
   @ApiPropertyOptional({
     description: 'Brief summary or sapo of the article',
-    example: 'An in-depth analysis of environmental changes impacting coastal cities.',
+    example:
+      'An in-depth analysis of environmental changes impacting coastal cities.',
   })
   @IsString()
   @IsOptional()
@@ -43,6 +57,7 @@ export class CreateJournalistDto {
     enum: JournalistCategory,
     example: JournalistCategory.ENVIRONMENT,
   })
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsEnum(JournalistCategory)
   @IsOptional()
   category?: JournalistCategory;
@@ -53,6 +68,7 @@ export class CreateJournalistDto {
     type: String,
     format: 'date',
   })
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsOptional()
   @IsDateString()
   publishedAt?: string;
