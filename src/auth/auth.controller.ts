@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Body,
+  Headers,
   HttpCode,
   Req,
   Res,
@@ -97,8 +98,11 @@ export class AuthController {
   }
   @Post('forgotPass')
   @HttpCode(200)
-  async forgotPassword(@Body() body: ForgotPasswordDto) {
-    const result = await this.authService.forgotPassword(body.email);
+  async forgotPassword(
+    @Body() body: ForgotPasswordDto,
+    @Headers('accept-language') language?: string,
+  ) {
+    const result = await this.authService.forgotPassword(body.email, language);
     return new ResponseDto({
       data: result,
       message: 'Password reset code sent successfully',

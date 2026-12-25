@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { isUUID } from 'class-validator';
@@ -18,6 +18,12 @@ import { RedisService } from '../redis/redis.service';
 import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 import { KeyCloakHttpService } from './keycloak/keycloak-http.service';
 import { LoginDto } from './dto/LoginDto';
+import { resetEmail } from './reset-email';
+
+// No 0/O or 1/I, which people mix up when typing a code from an email.
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_SECONDS = 15 * 60;
+const MAX_TRIES = 5;
 
 @Injectable()
 export class AuthService {
@@ -121,7 +127,7 @@ export class AuthService {
       });
     }
     const findUser = await this.prisma.users.findFirst({ where: { id } });
-    if (!findUser) throw new NotFoundException('User not found');
+    if (!findUser) throw new NotFoundException('Không tìm thấy tài khoản');
     await this.prisma.users.update({
       where: { id: findUser.id },
       data: { refresh_token: null },
@@ -129,38 +135,43 @@ export class AuthService {
     return { message: 'logout success' };
   }
 
-  async forgotPassword(email: string) {
-    const findUser = await this.prisma.users.findUnique({ where: { email } });
-    if (!findUser) throw new BadRequestException('Không tìm thấy user');
+  async forgotPassword(email: string, language?: string) {
+    const user = await this.prisma.users.findUnique({ where: { email } });
+    if (!user) throw new BadRequestException('Chưa có tài khoản nào dùng email này');
 
-    const resetKey = randomUUID().slice(0, 7);
-    const updated = await this.prisma.users.update({
-      where: { id: findUser.id },
-      data: { resetToken: resetKey },
-    });
+    const code = Array.from(
+      { length: 8 },
+      () => CODE_LETTERS[randomInt(CODE_LETTERS.length)],
+    ).join('');
+    const { redis } = this.redisService;
+    await redis.set(RedisKeys.ResetCode(user.id), code, 'EX', CODE_SECONDS);
+    await redis.set(RedisKeys.ResetTries(user.id), 0, 'EX', CODE_SECONDS);
 
-    await this.mailService.sendMail(
-      updated.email,
-      'Đây là mã reset:',
-      updated.resetToken ?? '',
-    );
+    const { subject, html } = resetEmail(code, language);
+    await this.mailService.sendMail(user.email, subject, html);
     return { message: 'Email sent successfully!' };
   }
 
   async resetPassword(reset: ResetPasswordDto) {
     const user = await this.prisma.users.findFirst({
       where: { email: reset.email },
-      select: {
-        id: true,
-        user_id: true,
-        username: true,
-        email: true,
-        resetToken: true,
-      },
+      select: { id: true, user_id: true, username: true, email: true },
     });
-    if (!user) throw new NotFoundException('Không tìm thấy user');
-    if (user.email !== reset.email || user.resetToken !== reset.resetToken) {
-      throw new BadRequestException('Sai resetToken');
+    const code =
+      user && (await this.redisService.redis.get(RedisKeys.ResetCode(user.id)));
+    if (!user || !code) {
+      throw new BadRequestException('Mã đã hết hạn, bạn lấy mã mới nhé');
+    }
+    // Count before comparing, so parallel guesses cannot slip past the limit.
+    const tries = await this.redisService.redis.incr(
+      RedisKeys.ResetTries(user.id),
+    );
+    if (tries > MAX_TRIES) {
+      await this.redisService.redis.del(RedisKeys.ResetCode(user.id));
+      throw new BadRequestException('Mã đã hết hạn, bạn lấy mã mới nhé');
+    }
+    if (code !== reset.resetToken.trim().toUpperCase()) {
+      throw new BadRequestException('Mã chưa đúng, bạn xem lại email nhé');
     }
 
     // Login checks Keycloak, so the password has to change there too.
@@ -177,6 +188,7 @@ export class AuthService {
     });
 
     await this.redisService.redis.del(RedisKeys.UserProfile(res.email));
+    await this.redisService.redis.del(RedisKeys.ResetCode(user.id));
     return res;
   }
 
@@ -223,7 +235,7 @@ export class AuthService {
       where: { id: userId },
       select: this.userSafeSelect,
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
     return user;
   }
 }

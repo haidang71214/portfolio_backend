@@ -87,7 +87,7 @@ export class UsersService {
         select: this.userSafeSelect,
       });
 
-      if (!user) throw new NotFoundException('Không có user này đâu bé ơi');
+      if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
       return user;
     });
   }

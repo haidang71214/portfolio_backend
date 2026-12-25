@@ -20,7 +20,7 @@ export class EmailService {
 
   async sendMail(to: string, subject: string, html: string): Promise<any> {
     const mailOptions = {
-      from: `"Hệ Thống" <${process.env.EMAIL_USER}>`,
+      from: `"DenDen" <${process.env.EMAIL_USER}>`,
       to,
       subject,
       html,
