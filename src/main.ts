@@ -2,12 +2,15 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import { CONFIGURATION } from './configurations';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Plain text in a terminal, one JSON object per line when written to a file
+    logger: new ConsoleLogger({ json: !process.stdout.isTTY }),
+  });
   // A page with hand-drawn components goes past the default 100kb
   app.useBodyParser('json', { limit: '1mb' });
   app.use(cookieParser());
