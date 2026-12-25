@@ -138,16 +138,14 @@ export class AuthService {
 
   async forgotPassword(email: string, language?: string) {
     const user = await this.prisma.users.findUnique({ where: { email } });
-    if (!user)
-      throw new BadRequestException('Chưa có tài khoản nào dùng email này');
-
     const code = Array.from(
       { length: 8 },
       () => CODE_LETTERS[randomInt(CODE_LETTERS.length)],
     ).join('');
     const { redis } = this.redisService;
+    // Every answer is the same, or it would tell which emails have an account
     const saved = await redis.set(
-      RedisKeys.ResetCode(user.id),
+      RedisKeys.ResetCode(user?.id ?? 'nobody'),
       code,
       'EX',
       CODE_SECONDS,
@@ -157,10 +155,16 @@ export class AuthService {
         'Chưa gửi được mã lúc này, bạn thử lại sau nhé',
       );
     }
-    await redis.set(RedisKeys.ResetTries(user.id), 0, 'EX', CODE_SECONDS);
-
-    const { subject, html } = resetEmail(code, language);
-    await this.mailService.sendMail(user.email, subject, html);
+    if (user) {
+      await redis.set(RedisKeys.ResetTries(user.id), 0, 'EX', CODE_SECONDS);
+      const { subject, html } = resetEmail(code, language);
+      // Not awaited: the wait, or a failure, would also give the account away
+      void this.mailService
+        .sendMail(user.email, subject, html)
+        .catch((error: Error) =>
+          this.logger.error(`Reset email was not sent: ${error.message}`),
+        );
+    }
     return { message: 'Email sent successfully!' };
   }
 

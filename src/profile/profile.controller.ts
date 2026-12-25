@@ -21,10 +21,17 @@ import { ApiConsumes } from '@nestjs/swagger';
 import { UpsertCertificateDto } from './dto/upsert-certificate.dto';
 import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
+import { isOwnerOrAdmin } from '../shared/viewer';
 import { UpsertExperienceDto } from './dto/experience';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
-import { Permission } from '@prisma/client';
+import { Permission, type certificates } from '@prisma/client';
+
+const publicCertificate = ({
+  user_id: _owner,
+  credential_id: _number,
+  ...rest
+}: certificates) => rest;
 
 @Controller('profile')
 export class ProfileController {
@@ -121,8 +128,17 @@ export class ProfileController {
 
   @Get(':id')
   @HttpCode(200)
-  async findOne(@Param('id') id: string) {
-    const result = await this.profileService.findOne(id);
+  @Authorization({ optional: true })
+  async findOne(
+    @Param('id') id: string,
+    @UserData({ optional: true }) viewer?: AuthorizedMetadata,
+  ) {
+    const { user, ...profile } = await this.profileService.findOne(id);
+    const { email, ...person } = user;
+    const result = {
+      ...profile,
+      user: isOwnerOrAdmin(viewer, id) ? { ...person, email } : person,
+    };
     return new ResponseDto({
       data: result,
       message: 'Profile fetched successfully',
@@ -217,8 +233,15 @@ export class ProfileController {
   }
   @Get('certificate/:userId')
   @HttpCode(200)
-  async getUserCert(@Param('userId') id: string) {
-    const result = await this.profileService.getCertificateUser(id);
+  @Authorization({ optional: true })
+  async getUserCert(
+    @Param('userId') id: string,
+    @UserData({ optional: true }) viewer?: AuthorizedMetadata,
+  ) {
+    const certificates = await this.profileService.getCertificateUser(id);
+    const result = isOwnerOrAdmin(viewer, id)
+      ? certificates
+      : certificates.map(publicCertificate);
     return new ResponseDto({
       data: result,
       message: 'User certificates fetched successfully',
@@ -228,8 +251,15 @@ export class ProfileController {
 
   @Get('certificate/detail/:id')
   @HttpCode(200)
-  async getDetailCertificate(@Param('id') id: string) {
-    const result = await this.profileService.getDetailCertificate(id);
+  @Authorization({ optional: true })
+  async getDetailCertificate(
+    @Param('id') id: string,
+    @UserData({ optional: true }) viewer?: AuthorizedMetadata,
+  ) {
+    const certificate = await this.profileService.getDetailCertificate(id);
+    const result = isOwnerOrAdmin(viewer, certificate.user_id)
+      ? certificate
+      : publicCertificate(certificate);
     return new ResponseDto({
       data: result,
       message: 'Certificate detail fetched successfully',

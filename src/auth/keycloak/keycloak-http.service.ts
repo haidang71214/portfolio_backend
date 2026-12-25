@@ -155,14 +155,18 @@ export class KeyCloakHttpService {
     );
   }
 
+  /** Also ends every session, so whoever knew the old password is out. */
   async setUserPassword(keycloakId: string, password: string): Promise<void> {
     const { access_token: accessToken } = await this.exchangeClientToken();
+    const user = `/admin/realms/${this.realm}/users/${keycloakId}`;
+    const options = { headers: { Authorization: `Bearer ${accessToken}` } };
     try {
       await this.axiosInstance.put(
-        `/admin/realms/${this.realm}/users/${keycloakId}/reset-password`,
+        `${user}/reset-password`,
         { type: 'password', value: password, temporary: false },
-        { headers: { Authorization: `Bearer ${accessToken}` } },
+        options,
       );
+      await this.axiosInstance.post(`${user}/logout`, {}, options);
     } catch (error: any) {
       throw new InternalServerErrorException({
         message: 'Failed to update password in Keycloak',

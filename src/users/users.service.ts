@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateMeDto } from './dto/update-me.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HashService } from '../hash/Hash.Service';
@@ -129,7 +132,24 @@ export class UsersService {
     return res;
   }
 
-  async updateMyAccount(id: string, updateUserDto: UpdateUserDto) {
-    return this.updateUser(id, updateUserDto);
+  async updateMyAccount(id: string, dto: UpdateMeDto) {
+    if (dto.password) await this.checkPassword(id, dto.current_password);
+    return this.updateUser(id, dto);
+  }
+
+  /** A browser left signed in is not enough to take over the account. */
+  private async checkPassword(id: string, password?: string) {
+    const { email } = await this.prisma.users.findUniqueOrThrow({
+      where: { id },
+      select: { email: true },
+    });
+    try {
+      if (!password) throw new UnauthorizedException();
+      await this.keycloak.exchangeUserToken({ username: email, password });
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error;
+      // 400, because a 401 makes the website renew the session instead
+      throw new BadRequestException('Mật khẩu hiện tại chưa đúng');
+    }
   }
 }

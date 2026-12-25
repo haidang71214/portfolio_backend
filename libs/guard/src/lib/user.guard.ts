@@ -100,6 +100,13 @@ export class UserGuard implements CanActivate, OnModuleInit {
       const payload = jwt.verify(token, publicKey, {
         algorithms: ['RS256'],
       }) as jwt.JwtPayload;
+      // The same key also signs ID tokens and the tokens of other clients
+      if (
+        payload.typ !== 'Bearer' ||
+        payload.azp !== process.env.KEYCLOAK_CLIENT_ID
+      ) {
+        throw new UnauthorizedException('Token is not for this app');
+      }
 
       // Query local database for user information
       const user = await this.prisma.users.findFirst({
