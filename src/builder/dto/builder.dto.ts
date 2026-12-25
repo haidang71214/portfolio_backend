@@ -38,6 +38,11 @@ export class PageSettingsDto {
   @IsBoolean()
   @IsOptional()
   isPublic?: boolean;
+
+  @ApiPropertyOptional({ description: 'Tắt để không đếm lượt xem' })
+  @IsBoolean()
+  @IsOptional()
+  countVisits?: boolean;
 }
 
 export class SaveComponentDto {

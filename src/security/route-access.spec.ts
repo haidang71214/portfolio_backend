@@ -37,6 +37,8 @@ const PUBLIC_ROUTES = [
   'POST /auth/login',
   'POST /auth/register',
   'POST /auth/reset-pass',
+  'POST /stats/p/:slug/read',
+  'POST /stats/p/:slug/visit',
 ];
 
 const ADMIN_ONLY = [
