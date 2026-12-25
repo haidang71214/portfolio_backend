@@ -239,7 +239,7 @@ export class TechnologyService {
       data: {
         name: techstackDto.name,
         icon_url: techstackDto.icon_url,
-        is_active: techstackDto.is_active || true,
+        is_active: techstackDto.is_active ?? true,
       },
     });
     await this.redisService.redis.del(RedisKeys.AllTechStacks);

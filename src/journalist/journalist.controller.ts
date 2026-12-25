@@ -14,7 +14,7 @@ import { JournalistService } from './journalist.service';
 import { CreateJournalistDto } from './dto/create-journalist.dto';
 import { UpdateJournalistDto } from './dto/update-journalist.dto';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
@@ -53,7 +53,7 @@ export class JournalistController {
   @Post('articles')
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async createForUser(
     @UserData() userData: AuthorizedMetadata,
@@ -78,7 +78,7 @@ export class JournalistController {
   @Patch('articles/:id')
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async updateForUser(
     @UserData() userData: AuthorizedMetadata,
@@ -124,7 +124,7 @@ export class JournalistController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_CREATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async createByAdmin(
     @Param('userId') userId: string,
@@ -150,7 +150,7 @@ export class JournalistController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async updateByAdmin(
     @Param('id') id: string,

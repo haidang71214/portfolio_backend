@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { theme_templates } from '@prisma/client';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpsertSkillDto } from './dto/upsert-skill.dto';
@@ -62,6 +63,22 @@ export class ProfileService {
     });
   }
 
+  /** A paid template needs a grant in user_themes that has not run out */
+  private async assertCanUse(userId: string, template: theme_templates | null) {
+    if (!template || !template.is_active) {
+      throw new NotFoundException(
+        'Template không tồn tại hoặc chưa được kích hoạt',
+      );
+    }
+    if (Number(template.price) <= 0) return;
+    const owned = await this.prisma.user_themes.findUnique({
+      where: { user_id_theme_id: { user_id: userId, theme_id: template.id } },
+    });
+    if (!owned || (owned.expires_at && owned.expires_at < new Date())) {
+      throw new ForbiddenException('Bạn chưa có mẫu trả phí này');
+    }
+  }
+
   async upsertPortfolio(
     userId: string | undefined,
     updateDto: UpdatePortfolioDto,
@@ -76,11 +93,7 @@ export class ProfileService {
       const templateCheck = await this.prisma.theme_templates.findUnique({
         where: { id: updateDto.theme_id },
       });
-      if (!templateCheck || !templateCheck.is_active) {
-        throw new NotFoundException(
-          'Template không tồn tại hoặc chưa được kích hoạt',
-        );
-      }
+      await this.assertCanUse(userId, templateCheck);
     }
     let defaultThemeId = updateDto.theme_id;
     if (!defaultThemeId) {
@@ -159,9 +172,7 @@ export class ProfileService {
     const templateCheck = await this.prisma.theme_templates.findUnique({
       where: { id: newThemeId },
     });
-    if (!templateCheck || !templateCheck.is_active) {
-      throw new NotFoundException('Template không tồn tại hoặc chưa được kích hoạt');
-    }
+    await this.assertCanUse(userId, templateCheck);
     const existingPortfolio = await this.prisma.user_portfolios.findUnique({
       where: { user_id: userId },
     });

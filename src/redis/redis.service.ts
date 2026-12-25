@@ -2,6 +2,19 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { CONFIGURATION } from '../configurations';
 
+/** While Redis is down, reads find nothing and writes are skipped. */
+function lenient(client: Redis): Redis {
+  for (const name of ['get', 'set', 'del', 'incr'] as const) {
+    const run = (client[name] as (...args: unknown[]) => Promise<unknown>).bind(
+      client,
+    );
+    Object.assign(client, {
+      [name]: (...args: unknown[]) => run(...args).catch(() => null),
+    });
+  }
+  return client;
+}
+
 @Injectable()
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
@@ -11,13 +24,16 @@ export class RedisService implements OnModuleDestroy {
 
   constructor() {
     const { HOST, PORT, PASSWORD } = CONFIGURATION.REDIS_SERV;
-    this.redis = new Redis({
+    const client = new Redis({
       host: HOST,
       port: PORT,
       password: PASSWORD,
-      maxRetriesPerRequest: null,
+      // Redis is only a cache: fail at once instead of making visitors wait
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
     });
 
+    this.redis = lenient(client);
     // ioredis reports every retry, so only the changes are worth a line
     this.redis.on('error', (error: NodeJS.ErrnoException) => {
       if (this.isDown) return;

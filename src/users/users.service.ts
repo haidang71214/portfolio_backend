@@ -44,18 +44,26 @@ export class UsersService {
       lastName: createUserDto.username,
       password: createUserDto.password,
     });
-    const res = await this.prisma.users.create({
-      data: {
-        user_id: keycloakId,
-        email: createUserDto.email,
-        images_url: createUserDto.avartar_url || null,
-        pass: await this.hasCode.hashPassword(createUserDto.password),
-        role: createUserDto.role,
-        major: createUserDto.major,
-        username: createUserDto.username,
-      },
-      select: this.userSafeSelect,
-    });
+    const res = await this.hasCode
+      .hashPassword(createUserDto.password)
+      .then((pass) =>
+        this.prisma.users.create({
+          data: {
+            user_id: keycloakId,
+            email: createUserDto.email,
+            images_url: createUserDto.avartar_url || null,
+            pass,
+            role: createUserDto.role,
+            major: createUserDto.major,
+            username: createUserDto.username,
+          },
+          select: this.userSafeSelect,
+        }),
+      )
+      .catch(async (error) => {
+        await this.keycloak.deleteUser(keycloakId);
+        throw error;
+      });
 
     await this.redisService.redis.set(
       RedisKeys.UserProfile(res.email),

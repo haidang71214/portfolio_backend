@@ -16,7 +16,7 @@ import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { CreateResearchDto } from './dto/create-research.dto';
 import { UpdateResearchDto } from './dto/update-research.dto';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
@@ -179,7 +179,7 @@ export class EconomicsController {
   @Post('research')
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async createResearch(
     @UserData() userData: AuthorizedMetadata,
@@ -207,7 +207,7 @@ export class EconomicsController {
   @Patch('research/:id')
   @Authorization({ secured: true })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async updateResearch(
     @UserData() userData: AuthorizedMetadata,
@@ -256,7 +256,7 @@ export class EconomicsController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_CREATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async createResearchByAdmin(
     @Param('userId') userId: string,
@@ -282,7 +282,7 @@ export class EconomicsController {
   @Authorization({ secured: true })
   @Permissons([Permission.PORTFOLIO_UPDATE])
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(ImageFile('image'))
   @HttpCode(200)
   async updateResearchByAdmin(
     @Param('id') id: string,

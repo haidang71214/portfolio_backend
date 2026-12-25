@@ -15,9 +15,10 @@ import { Express } from 'express';
 import { Request, Response } from 'express';
 import { CreateRegisterDto } from './dto/RegisterDto';
 import { ApiConsumes } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Authorization, UserData } from '@common/decorators/index';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageFile } from '../shared/image-upload';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { ForgotPasswordDto } from './dto/ForgotPassDto';
 import { ResetPasswordDto } from './dto/ResetPassDto';
@@ -41,6 +42,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(200)
   async Login(@Res() res: Response, @Body() body: LoginDto) {
     const response = await this.authService.login(body);
@@ -72,15 +74,17 @@ export class AuthController {
   }
 
   @Post('register')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(200)
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('images'))
+  @UseInterceptors(ImageFile('images'))
   async register(
     @Body() body: CreateRegisterDto,
     @Res() res: Response,
     @UploadedFile() file: Express.Multer.File,
   ) {
     if (file) {
+      await this.authService.assertEmailFree(body.email);
       const res_images = await this.cloudynaryService.uploadImage(
         file,
         'images',
@@ -97,6 +101,7 @@ export class AuthController {
     );
   }
   @Post('forgotPass')
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @HttpCode(200)
   async forgotPassword(
     @Body() body: ForgotPasswordDto,
@@ -110,6 +115,7 @@ export class AuthController {
     });
   }
   @Post('reset-pass')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(200)
   async resetPassWord(@Body() resetPasswordDto: ResetPasswordDto) {
     const result = await this.authService.resetPassword(resetPasswordDto);

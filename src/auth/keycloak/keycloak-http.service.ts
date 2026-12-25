@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   InternalServerErrorException,
   ConflictException,
   UnauthorizedException,
@@ -35,6 +36,7 @@ export interface LoginRequest {
 
 @Injectable()
 export class KeyCloakHttpService {
+  private readonly logger = new Logger(KeyCloakHttpService.name);
   private readonly axiosInstance: AxiosInstance;
   private readonly realm: string;
   private readonly clientId: string;
@@ -166,6 +168,19 @@ export class KeyCloakHttpService {
         message: 'Failed to update password in Keycloak',
         detail: error.response?.data || error.message,
       });
+    }
+  }
+
+  /** Undoes createUser. Failing here only leaves a login nobody can use. */
+  async deleteUser(userId: string): Promise<void> {
+    try {
+      const { access_token } = await this.exchangeClientToken();
+      await this.axiosInstance.delete(
+        `/admin/realms/${this.realm}/users/${userId}`,
+        { headers: { Authorization: `Bearer ${access_token}` } },
+      );
+    } catch (error: any) {
+      this.logger.error(`Keycloak user was not removed: ${error.message}`);
     }
   }
 

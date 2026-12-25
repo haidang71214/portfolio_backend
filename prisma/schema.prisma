@@ -118,6 +118,8 @@ model users {
   economic_research     economic_research[]
   portfolio_page        portfolio_pages?
   custom_components     custom_components[]
+
+  @@index([user_id])
 }
 
 // Trang portfolio ghép từ các khối: draft là bản đang sửa, published là bản người ngoài xem
