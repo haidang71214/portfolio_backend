@@ -11,7 +11,7 @@ export class ResetPasswordDto {
   email: string;
 
   @ApiProperty({
-    example: '1234567',
+    example: 'K7M2PQ9X',
     description: 'Mã reset đã gửi qua email',
   })
   @IsString()

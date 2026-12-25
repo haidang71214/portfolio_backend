@@ -13,7 +13,6 @@ describe('AuthService with accounts made before Keycloak', () => {
     email: 'old@x.io',
     username: 'Old',
     pass: 'hash of secret1',
-    resetToken: 'abc1234',
   };
   const tokens = {
     access_token: jwt.sign({ sub: KEYCLOAK_ID }, 'test'),
@@ -29,6 +28,7 @@ describe('AuthService with accounts made before Keycloak', () => {
     createUser: jest.fn(),
     setUserPassword: jest.fn(),
   };
+  const redis = { get: jest.fn(), incr: jest.fn(), del: jest.fn() };
   const service = new AuthService(
     { users } as any,
     {} as any,
@@ -38,7 +38,7 @@ describe('AuthService with accounts made before Keycloak', () => {
       hashPassword: (password: string) =>
         Promise.resolve(`hash of ${password}`),
     } as any,
-    { redis: { del: jest.fn() } } as any,
+    { redis } as any,
     keycloak as any,
   );
 
@@ -47,6 +47,8 @@ describe('AuthService with accounts made before Keycloak', () => {
     users.findUnique.mockResolvedValue(old);
     users.findFirst.mockResolvedValue(old);
     users.update.mockResolvedValue(old);
+    redis.get.mockResolvedValue('K7M2PQ9X');
+    redis.incr.mockResolvedValue(1);
     keycloak.createUser.mockResolvedValue(KEYCLOAK_ID);
     keycloak.exchangeUserToken
       .mockRejectedValueOnce(new UnauthorizedException())
@@ -85,12 +87,35 @@ describe('AuthService with accounts made before Keycloak', () => {
   it('adds the account to Keycloak when the password is reset', async () => {
     await service.resetPassword({
       email: old.email,
-      resetToken: old.resetToken,
+      resetToken: ' k7m2pq9x ',
       newPassWord: 'secret2',
     });
     expect(keycloak.setUserPassword).not.toHaveBeenCalled();
     expect(keycloak.createUser).toHaveBeenCalledWith(
       expect.objectContaining({ email: old.email, password: 'secret2' }),
     );
+  });
+  const reset = (resetToken: string) =>
+    service.resetPassword({
+      email: old.email,
+      resetToken,
+      newPassWord: 'secret2',
+    });
+
+  it('refuses a wrong reset code', async () => {
+    await expect(reset('AAAAAAAA')).rejects.toThrow('Mã chưa đúng');
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('drops the reset code after five wrong tries', async () => {
+    redis.incr.mockResolvedValue(6);
+    await expect(reset('K7M2PQ9X')).rejects.toThrow('hết hạn');
+    expect(redis.del).toHaveBeenCalledWith(`user:reset_code:${OLD_ID}`);
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an expired reset code', async () => {
+    redis.get.mockResolvedValue(null);
+    await expect(reset('K7M2PQ9X')).rejects.toThrow('hết hạn');
   });
 });

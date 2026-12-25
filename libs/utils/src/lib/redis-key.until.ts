@@ -4,6 +4,9 @@ export const RedisKeys = {
   AllUser: 'user:all',
   UserProfile: (userId: string) => `user:profile:${userId}`,
 
+  ResetCode: (userId: string) => `user:reset_code:${userId}`,
+  ResetTries: (userId: string) => `user:reset_tries:${userId}`,
+
   AllTechStacks: 'tech_stack:all',
   TechStackDetail: (techId: string) => `tech_stack:detail:${techId}`,
 

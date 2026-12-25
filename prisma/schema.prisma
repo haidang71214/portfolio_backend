@@ -196,7 +196,7 @@ model user_themes {
 model user_portfolios {
   id            String          @id @default(uuid())
   user_id       String          @unique
-  theme_id      String
+  theme_id      String?
   custom_config Json?
   title         String?
   bio           String?         @db.Text
@@ -204,7 +204,7 @@ model user_portfolios {
   linkedin      String?         @db.VarChar(255)
   website       String?         @db.VarChar(255)
   location      String?         @db.VarChar(150)
-  theme         theme_templates @relation(fields: [theme_id], references: [id])
+  theme         theme_templates? @relation(fields: [theme_id], references: [id])
   user          users           @relation(fields: [user_id], references: [id])
 }
 

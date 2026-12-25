@@ -46,7 +46,7 @@ export class ProfileService {
         },
       });
       if (!result) {
-        throw new NotFoundException(`Portfolio for user "${userId}" not found`);
+        throw new NotFoundException('Tài khoản này chưa có hồ sơ');
       }
       return result;
     });
@@ -95,12 +95,8 @@ export class ProfileService {
         (await this.prisma.theme_templates.findFirst({
           where: { is_active: true },
         }));
-      if (!firstActiveTheme) {
-        throw new NotFoundException(
-          'Không có template nào được kích hoạt để dùng làm theme mặc định',
-        );
-      }
-      defaultThemeId = firstActiveTheme.id;
+      // Pages from the builder need no old-style theme, so none is fine.
+      defaultThemeId = firstActiveTheme?.id;
     }
 
     const existingPortfolio = await this.prisma.user_portfolios.findUnique({
@@ -164,7 +160,7 @@ export class ProfileService {
       where: { id: newThemeId },
     });
     if (!templateCheck || !templateCheck.is_active) {
-      throw new NotFoundException('Not found template or template active yet');
+      throw new NotFoundException('Template không tồn tại hoặc chưa được kích hoạt');
     }
     const existingPortfolio = await this.prisma.user_portfolios.findUnique({
       where: { user_id: userId },

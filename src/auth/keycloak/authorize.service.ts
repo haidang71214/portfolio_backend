@@ -68,7 +68,7 @@ export class AuthorizeService {
       select: { id: true, role: true },
     });
 
-    if (!user) throw new UnauthorizedException('User not found');
+    if (!user) throw new UnauthorizedException('Không tìm thấy tài khoản');
     return user;
   }
 }
