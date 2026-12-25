@@ -1,4 +1,9 @@
-import { parsePageDoc, parseSlug, slugFrom } from './page-doc';
+import {
+  customComponentIds,
+  parsePageDoc,
+  parseSlug,
+  slugFrom,
+} from './page-doc';
 
 const block = (extra = {}) => ({
   id: 'b1',
@@ -64,6 +69,20 @@ describe('parsePageDoc', () => {
     ['too many blocks', { blocks: Array(81).fill(block()) }],
   ])('rejects %s', (_name, input) => {
     expect(() => parsePageDoc(input)).toThrow();
+  });
+});
+
+describe('customComponentIds', () => {
+  it('finds blocks and scenes used as pictures, also inside lists', () => {
+    const doc = parsePageDoc({
+      blocks: [
+        block({ props: { image: 'scene:s1', title: 'scene: not an id' } }),
+        block({ id: 'b2', type: 'custom', props: { componentId: 'c1' } }),
+        block({ id: 'b3', props: { items: [{ image: 'scene:s2' }] } }),
+        block({ id: 'b4', props: { image: 'scene:s1' } }),
+      ],
+    });
+    expect(customComponentIds(doc)).toEqual(['s1', 'c1', 's2']);
   });
 });
 
