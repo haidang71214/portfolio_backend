@@ -23,14 +23,9 @@ import { createAndUpdateImages } from './dto/create-technology.dto';
 import { CreateTechStackDto } from './dto/createTechStack';
 import { RedisService } from '../redis/redis.service';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { isOwnerOrAdmin } from '../shared/viewer';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
 import { Permission } from '@prisma/client';
-
-/** Hidden projects are for their owner and for admins */
-const canSeeHidden = (
-  viewer: AuthorizedMetadata | undefined,
-  owner: string | null,
-) => !!viewer && (viewer.userId === owner || viewer.user?.role === 'admin');
 
 @Controller('technology')
 export class TechnologyController {
@@ -148,7 +143,7 @@ export class TechnologyController {
     @UserData({ optional: true }) viewer?: AuthorizedMetadata,
   ) {
     const all = await this.technologyService.findAll(id);
-    const result = canSeeHidden(viewer, id)
+    const result = isOwnerOrAdmin(viewer, id)
       ? all
       : all.filter((project) => project.is_active);
     return new ResponseDto({
@@ -165,7 +160,7 @@ export class TechnologyController {
     @UserData({ optional: true }) viewer?: AuthorizedMetadata,
   ) {
     const result = await this.technologyService.findOne(id);
-    if (!result.is_active && !canSeeHidden(viewer, result.user_id)) {
+    if (!result.is_active && !isOwnerOrAdmin(viewer, result.user_id)) {
       throw new NotFoundException('Không tìm thấy dự án');
     }
     return new ResponseDto({

@@ -30,6 +30,13 @@ describe('parsePageDoc', () => {
     expect(doc.blocks[0].pos).toEqual({ ...pos, x: 10 });
   });
 
+  it('refuses a block named after something every object has', () => {
+    for (const type of ['constructor', 'toString', '__proto__']) {
+      const blocks = [{ id: 'a', type, variant: 'x', props: {} }];
+      expect(() => parsePageDoc({ blocks })).toThrow('khối');
+    }
+  });
+
   it('allows text that only looks like a script link', () => {
     const props = { title: 'JavaScript: 5 năm' };
     expect(

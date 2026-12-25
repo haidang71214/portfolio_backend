@@ -30,6 +30,7 @@ describe('AuthService with accounts made before Keycloak', () => {
     setUserPassword: jest.fn(),
     deleteUser: jest.fn(),
   };
+  const mail = { sendMail: jest.fn() };
   const redis = {
     get: jest.fn(),
     set: jest.fn(),
@@ -38,7 +39,7 @@ describe('AuthService with accounts made before Keycloak', () => {
   };
   const service = new AuthService(
     { users } as any,
-    {} as any,
+    mail as any,
     {
       comparePassword: (password: string, hash: string) =>
         Promise.resolve(hash === `hash of ${password}`),
@@ -149,5 +150,16 @@ describe('AuthService with accounts made before Keycloak', () => {
     users.create.mockRejectedValue(new Error('db down'));
     await expect(service.Register(newcomer)).rejects.toThrow('db down');
     expect(keycloak.deleteUser).toHaveBeenCalledWith(KEYCLOAK_ID);
+  });
+
+  it('answers the same whether or not an email has an account', async () => {
+    redis.set.mockResolvedValue('OK');
+    mail.sendMail.mockRejectedValue(new Error('mail server is down'));
+    const known = await service.forgotPassword(old.email);
+    expect(mail.sendMail).toHaveBeenCalledTimes(1);
+
+    users.findUnique.mockResolvedValue(null);
+    expect(await service.forgotPassword('nobody@x.io')).toEqual(known);
+    expect(mail.sendMail).toHaveBeenCalledTimes(1);
   });
 });

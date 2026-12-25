@@ -1,3 +1,4 @@
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from './users.service';
 
 describe('UsersService', () => {
@@ -6,11 +7,14 @@ describe('UsersService', () => {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ email: 'b@x.io' }),
       update: jest.fn().mockResolvedValue({ email: 'a@x.io' }),
-      findUniqueOrThrow: jest.fn().mockResolvedValue({ user_id: 'kc-1' }),
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ user_id: 'kc-1', email: 'a@x.io' }),
     },
   };
   const keycloak = {
     setUserPassword: jest.fn(),
+    exchangeUserToken: jest.fn(),
     createUser: jest.fn().mockResolvedValue('kc-9'),
   };
   const service = new UsersService(
@@ -38,11 +42,32 @@ describe('UsersService', () => {
   });
 
   it('changes the password in Keycloak as well', async () => {
-    await service.updateMyAccount('u1', { password: 'secret2' });
+    await service.updateMyAccount('u1', {
+      password: 'secret2',
+      current_password: 'secret1',
+    });
 
     expect(keycloak.setUserPassword).toHaveBeenCalledWith('kc-1', 'secret2');
     expect(prisma.users.update.mock.calls[0][0].data.pass).toBe('hashed');
   });
+
+  it.each([undefined, 'guess'])(
+    'refuses a new password when the current one is %s',
+    async (current_password) => {
+      keycloak.exchangeUserToken.mockRejectedValueOnce(
+        new UnauthorizedException(),
+      );
+      await expect(
+        service.updateMyAccount('u1', {
+          password: 'secret2',
+          current_password,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(keycloak.setUserPassword).not.toHaveBeenCalled();
+      expect(prisma.users.update).not.toHaveBeenCalled();
+      keycloak.exchangeUserToken.mockReset();
+    },
+  );
 
   it('creates the login in Keycloak for accounts made by an admin', async () => {
     await service.create({

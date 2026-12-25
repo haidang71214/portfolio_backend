@@ -78,6 +78,8 @@ export function parsePageDoc(input: unknown): PageDoc {
       typeof block.variant !== 'string' ||
       !NAME.test(block.id) ||
       !NAME.test(block.type) ||
+      // Names every object has, such as constructor, are never a block
+      block.type in Object.prototype ||
       !NAME.test(block.variant) ||
       (block.props !== undefined && !isObject(block.props))
     ) {

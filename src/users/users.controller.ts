@@ -13,8 +13,10 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { Authorization, Permissons, UserData } from '@common/decorators/index';
+import { UpdateMeDto } from './dto/update-me.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiConsumes } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { ImageFile } from '../shared/image-upload';
 import { AuthorizedMetadata, ResponseDto } from '@common/interfaces/index';
@@ -78,10 +80,11 @@ export class UsersController {
   @Authorization({ secured: true })
   @HttpCode(200)
   @Patch('me')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(ImageFile('images'))
   async updateMe(
-    @Body() body: UpdateUserDto,
+    @Body() body: UpdateMeDto,
     @UserData() userData: AuthorizedMetadata,
     @UploadedFile() file: Express.Multer.File,
   ) {

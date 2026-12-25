@@ -1,4 +1,11 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { UserMajor, UserRole } from '../../auth/dto/RegisterDto';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 
@@ -9,6 +16,8 @@ export class CreateUserDto {
   email!: string;
   @IsString()
   @IsNotEmpty()
+  @MinLength(6, { message: 'Mật khẩu phải từ 6 ký tự' })
+  @MaxLength(100)
   @ApiProperty()
   password!: string;
   @IsEnum(UserRole)
