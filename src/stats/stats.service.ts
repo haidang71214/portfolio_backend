@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import type { PageDoc } from '../builder/page-doc';
 import { CONFIGURATION } from '../configurations';
+import { FREE_DAYS, isPro } from '../pro/plan';
 import type { VisitDto } from './stats.dto';
 import { isBot, sourceOf, visitorMark, vnTime } from './visit';
 
@@ -82,8 +83,10 @@ export class StatsService {
     await this.add(page.id, day, counts);
   }
 
-  async report(userId: string, days: number) {
+  async report(userId: string, wanted: number) {
     const page = await this.ownPage(userId);
+    const pro = isPro(page.user.pro_until);
+    const days = pro ? wanted : FREE_DAYS;
     const today = Date.now();
     const list = Array.from(
       { length: days },
@@ -110,6 +113,7 @@ export class StatsService {
     const read = total('section');
 
     return {
+      pro,
       counting: page.count_visits,
       published: page.published !== null && page.is_public,
       days: list.map((day) => ({
@@ -139,6 +143,7 @@ export class StatsService {
   private async ownPage(userId: string) {
     const page = await this.prisma.portfolio_pages.findUnique({
       where: { user_id: userId },
+      include: { user: { select: { pro_until: true } } },
     });
     if (!page) throw new NotFoundException('Bạn chưa có trang portfolio');
     return page;

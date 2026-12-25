@@ -10,6 +10,7 @@ describe('visitor numbers', () => {
     user_id: 'owner',
     is_public: true,
     count_visits: true,
+    user: { pro_until: null },
     published: {
       blocks: [{ id: 'a', type: 'hero', variant: 'cover', props: {} }],
     },

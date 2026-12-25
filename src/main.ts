@@ -4,7 +4,12 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import type { Request } from 'express';
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { CONFIGURATION } from './configurations';
+import { ProService } from './pro/pro.service';
+
+type CorsDone = (error: Error | null, options: CorsOptions) => void;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -16,24 +21,42 @@ async function bootstrap() {
   app.use(cookieParser());
   // Fields no DTO declares are dropped before they reach a service
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-  app.enableCors({
-    origin: [
-      'http://localhost:8080',
-      'http://localhost:3000',
-      'http://admin.localhost:3000',
-      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN
-        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN}`
-        : '',
-      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN
-        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN}`
-        : '',
-      CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2
-        ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2}`
-        : '',
-    ].filter(Boolean),
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+  const OWN_ORIGINS = [
+    'http://localhost:8080',
+    'http://localhost:3000',
+    'http://admin.localhost:3000',
+    CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN
+      ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN_ADMIN}`
+      : '',
+    CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN
+      ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN}`
+      : '',
+    CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2
+      ? `https://${CONFIGURATION.APP_CONFIG.PUBLIC_VERCEL_DOMAIN2}`
+      : '',
+  ].filter(Boolean);
+  const pro = app.get(ProService);
+  // Portfolios on their owner's domain may report visits, but never with a login
+  app.enableCors((request: Request, done: CorsDone) => {
+    const { origin = '' } = request.headers;
+    if (!origin || OWN_ORIGINS.includes(origin)) {
+      return done(null, {
+        origin: OWN_ORIGINS,
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization'],
+      });
+    }
+    const host = URL.canParse(origin) ? new URL(origin).hostname : '';
+    pro.find(host).then(
+      (page) =>
+        done(null, {
+          origin: page ? origin : false,
+          methods: ['GET', 'POST'],
+          allowedHeaders: ['Content-Type'],
+        }),
+      () => done(null, { origin: false }),
+    );
   });
 
   const config = new DocumentBuilder()
