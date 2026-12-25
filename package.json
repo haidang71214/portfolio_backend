@@ -51,7 +51,7 @@
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sanitize-html": "2.17.0",
+    "sanitize-html": "^2.19.0",
     "tslib": "^2.3.0",
     "uuid": "^14.0.0"
   },
@@ -106,8 +106,21 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs",
+            "target": "ES2022"
+          }
+        }
+      ]
     },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities)/)"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
@@ -129,5 +142,10 @@
     ],
     "*.{css,scss}": "npx prettier --write",
     "*.{json,md}": "npx prettier --write"
+  },
+  "overrides": {
+    "jsonwebtoken": {
+      "semver": "^7.8.6"
+    }
   }
 }

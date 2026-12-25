@@ -324,3 +324,10 @@ enum Permission {
   // --- QUẢN TRỊ HỆ THỐNG (TOÀN QUYỀN) ---
   SYSTEM_ADMIN
 }
+
+// Choices an admin makes for the whole website, one row per subject
+model site_settings {
+  id         String   @id @db.VarChar(60)
+  value      Json
+  updated_at DateTime @default(now()) @updatedAt
+}
