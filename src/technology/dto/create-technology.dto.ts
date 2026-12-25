@@ -1,11 +1,13 @@
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class createAndUpdateImages {
   @ApiProperty()
-  @IsString()
+  @IsNumber()
   @IsOptional()
-  display_order: number;
+  @Transform(({ value }) => Number(value))
+  display_order?: number;
 
   @ApiProperty({
     type: 'string',
@@ -15,7 +17,9 @@ export class createAndUpdateImages {
   })
   image?: any;
 
+  // Controller điền sau khi tải ảnh lên, nên lúc kiểm tra dữ liệu gửi vào chưa có
   @ApiHideProperty()
   @IsString()
+  @IsOptional()
   images_url?: string;
 }

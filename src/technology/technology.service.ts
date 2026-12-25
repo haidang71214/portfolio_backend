@@ -1,10 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProjectDto } from './dto/CreateProject';
+import { UpdateProjectDto } from './dto/UpdateProject';
 import { createAndUpdateImages } from './dto/create-technology.dto';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { CreateTechStackDto } from './dto/createTechStack';
@@ -12,8 +14,17 @@ import { UpdateTechStackDto } from './dto/UpdateTechStack';
 import { RedisService } from '../redis/redis.service';
 import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 
+// Multipart bodies carry every value as a string
+const toNumber = (value: unknown) =>
+  value === undefined || value === '' ? undefined : Number(value) || 0;
+const toBoolean = (value: unknown) =>
+  value === undefined ? undefined : value === true || value === 'true';
+const emptyToNull = (value?: string) => (value === '' ? null : value);
+
 @Injectable()
 export class TechnologyService {
+  private readonly logger = new Logger(TechnologyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudynaryService: CloudUploadService,
@@ -32,14 +43,53 @@ export class TechnologyService {
         demo_url: createTechnologyDto.demo_url,
         github_url_fe: createTechnologyDto.github_url_fe,
         github_url_be: createTechnologyDto.github_url_be,
-        order_index: createTechnologyDto.order_index,
-        is_active: createTechnologyDto.is_active,
+        order_index: toNumber(createTechnologyDto.order_index),
+        is_active: toBoolean(createTechnologyDto.is_active),
         user_id,
       },
     });
 
     await this.redisService.redis.del(RedisKeys.ProjectsByUserId(user_id));
     return res;
+  }
+
+  async updateProject(user_id: string, id: string, dto: UpdateProjectDto) {
+    await this.findOwnProject(user_id, id);
+    const res = await this.prisma.projects.update({
+      where: { id },
+      data: {
+        title: dto.title,
+        description: emptyToNull(dto.description),
+        thumbnail: dto.images_url,
+        demo_url: emptyToNull(dto.demo_url),
+        github_url_fe: emptyToNull(dto.github_url_fe),
+        github_url_be: emptyToNull(dto.github_url_be),
+        order_index: toNumber(dto.order_index),
+        is_active: toBoolean(dto.is_active),
+      },
+    });
+    await this.clearProjectCache(user_id, id);
+    return res;
+  }
+
+  async deleteProject(user_id: string, id: string) {
+    await this.findOwnProject(user_id, id);
+    const res = await this.prisma.projects.delete({ where: { id } });
+    await this.clearProjectCache(user_id, id);
+    return res;
+  }
+
+  private async findOwnProject(user_id: string, id: string) {
+    const project = await this.prisma.projects.findFirst({
+      where: { id, user_id },
+    });
+    if (!project) throw new NotFoundException('Không tìm thấy dự án này');
+    return project;
+  }
+
+  private async clearProjectCache(user_id: string, id: string) {
+    await this.redisService.redis.del(RedisKeys.ProjectDetail(id));
+    await this.redisService.redis.del(RedisKeys.ProjectsByUserId(user_id));
   }
 
   async findAll(id: string) {
@@ -147,11 +197,22 @@ export class TechnologyService {
       data: {
         project_id,
         image_url: updateTechnologyDto.images_url,
-        display_order: updateTechnologyDto.display_order || 0,
+        display_order: toNumber(updateTechnologyDto.display_order) ?? 0,
       },
     });
     await this.redisService.redis.del(RedisKeys.ProjectDetail(project_id));
     return res;
+  }
+
+  /** Cloudinary xoá theo public id, không theo link. Xoá file lỗi thì vẫn xoá dữ liệu */
+  private async discardImage(url: string) {
+    const publicId = /\/upload\/(?:v\d+\/)?(.+?)(?:\.\w+)?$/.exec(url)?.[1];
+    if (!publicId) return;
+    try {
+      await this.cloudynaryService.deleteImage(decodeURIComponent(publicId));
+    } catch (error) {
+      this.logger.warn(`Không xoá được ảnh ${publicId}: ${String(error)}`);
+    }
   }
 
   async remove(user_id: string | undefined, id: string) {
@@ -163,7 +224,7 @@ export class TechnologyService {
         where: { id: resImages.project_id ?? '', user_id },
       });
     }
-    await this.cloudynaryService.deleteImage(resImages.image_url);
+    await this.discardImage(resImages.image_url);
     const res = await this.prisma.project_images.delete({ where: { id } });
     if (resImages.project_id) {
       await this.redisService.redis.del(
@@ -191,7 +252,7 @@ export class TechnologyService {
     });
     if (data.icon_url && data.icon_url !== checkStack.icon_url) {
       if (checkStack.icon_url) {
-        await this.cloudynaryService.deleteImage(checkStack.icon_url);
+        await this.discardImage(checkStack.icon_url);
       }
     }
 
