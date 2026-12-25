@@ -12,6 +12,8 @@ import { UpsertExperienceDto } from './dto/experience';
 import { RedisService } from '../redis/redis.service';
 import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 
+const emptyToNull = (value?: string) => (value === '' ? null : value);
+
 @Injectable()
 export class ProfileService {
   constructor(
@@ -31,6 +33,17 @@ export class ProfileService {
     return this.redisService.getOrSet(cacheKey, 3000, async () => {
       const result = await this.prisma.user_portfolios.findUnique({
         where: { user_id: userId },
+        include: {
+          user: {
+            select: {
+              username: true,
+              email: true,
+              images_url: true,
+              major: true,
+              created_at: true,
+            },
+          },
+        },
       });
       if (!result) {
         throw new NotFoundException(`Portfolio for user "${userId}" not found`);
@@ -71,9 +84,17 @@ export class ProfileService {
     }
     let defaultThemeId = updateDto.theme_id;
     if (!defaultThemeId) {
-      const firstActiveTheme = await this.prisma.theme_templates.findFirst({
-        where: { is_active: true },
+      const owner = await this.prisma.users.findUnique({
+        where: { id: userId },
+        select: { major: true },
       });
+      const firstActiveTheme =
+        (await this.prisma.theme_templates.findFirst({
+          where: { is_active: true, target_major: owner?.major },
+        })) ??
+        (await this.prisma.theme_templates.findFirst({
+          where: { is_active: true },
+        }));
       if (!firstActiveTheme) {
         throw new NotFoundException(
           'Không có template nào được kích hoạt để dùng làm theme mặc định',
@@ -86,14 +107,23 @@ export class ProfileService {
       where: { user_id: userId },
     });
 
+    // undefined keeps the stored value, an empty string clears it
+    const details = {
+      title: emptyToNull(updateDto.title),
+      bio: emptyToNull(updateDto.bio),
+      github: emptyToNull(updateDto.github),
+      linkedin: emptyToNull(updateDto.linkedin),
+      website: emptyToNull(updateDto.website),
+      location: emptyToNull(updateDto.location),
+    };
+
     let result;
     if (existingPortfolio) {
       result = await this.prisma.user_portfolios.update({
         where: { user_id: userId },
         data: {
           theme_id: updateDto.theme_id,
-          title: updateDto.title,
-          bio: updateDto.bio,
+          ...details,
           ...(updateDto.custom_config !== undefined && {
             custom_config: updateDto.custom_config,
           }),
@@ -104,8 +134,7 @@ export class ProfileService {
         data: {
           user_id: userId,
           theme_id: defaultThemeId,
-          title: updateDto.title,
-          bio: updateDto.bio,
+          ...details,
           ...(updateDto.custom_config !== undefined && {
             custom_config: updateDto.custom_config,
           }),
@@ -115,9 +144,7 @@ export class ProfileService {
 
     await this.redisService.redis.del(RedisKeys.AllPortfolios);
     await this.redisService.redis.del(RedisKeys.PortfolioByUserId(userId));
-    if (result && result.id) {
-      await this.redisService.redis.del(RedisKeys.PortfolioDetail(result.id));
-    }
+    await this.redisService.redis.del(RedisKeys.PortfolioDetail(userId));
     return result;
   }
 
@@ -158,9 +185,7 @@ export class ProfileService {
     if (userId) {
       await this.redisService.redis.del(RedisKeys.PortfolioByUserId(userId));
     }
-    if (result && result.id) {
-      await this.redisService.redis.del(RedisKeys.PortfolioDetail(result.id));
-    }
+    await this.redisService.redis.del(RedisKeys.PortfolioDetail(userId));
     return result;
   }
 
@@ -185,7 +210,17 @@ export class ProfileService {
     });
   }
 
-  async deleteSkill(id: string) {
+  async deleteSkill(id: string, user_id?: string) {
+    if (user_id !== undefined) {
+      const ownedSkill = await this.prisma.skills.findFirst({
+        where: { id, user_id },
+      });
+      if (!ownedSkill) {
+        throw new NotFoundException(
+          'Skill not found or does not belong to user',
+        );
+      }
+    }
     const result = await this.prisma.skills.delete({ where: { id } });
     await this.redisService.redis.del(RedisKeys.SkillDetail(id));
     if (result.user_id) {
@@ -322,13 +357,13 @@ export class ProfileService {
         where: { id: dto.id },
         data: {
           name: dto.name,
-          organization: dto.organization,
+          organization: emptyToNull(dto.organization),
           issue_date: dto.issue_date ? new Date(dto.issue_date) : null,
           expiration_date: dto.expiration_date
             ? new Date(dto.expiration_date)
             : null,
-          credential_id: dto.credential_id,
-          credential_url: dto.credential_url,
+          credential_id: emptyToNull(dto.credential_id),
+          credential_url: emptyToNull(dto.credential_url),
           image_url: dto.image_url,
         },
       });

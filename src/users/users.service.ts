@@ -3,11 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HashService } from '../hash/Hash.Service';
 import { RedisService } from '../redis/redis.service';
+import { KeyCloakHttpService } from '../auth/keycloak/keycloak-http.service';
 import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly hasCode: HashService,
     private readonly redisService: RedisService,
+    private readonly keycloak: KeyCloakHttpService,
   ) {}
   public readonly userSafeSelect = {
     id: true,
@@ -83,22 +86,22 @@ export class UsersService {
   }
 
   async updateUser(id: string, updateUserDto: UpdateUserDto) {
-    const data: any = { ...updateUserDto };
-    if (updateUserDto.avartar_url) {
-      data.images_url = updateUserDto.avartar_url;
-    }
-
-    delete data.avartar_url;
+    // Copy known fields only: the raw body may also carry columns such as
+    // `permissions`, `role` or `user_id` that users must not set themselves.
+    const data: Prisma.usersUpdateInput = {
+      username: updateUserDto.username,
+      major: updateUserDto.major,
+      images_url: updateUserDto.avartar_url || undefined,
+    };
     if (updateUserDto.password) {
+      const { user_id } = await this.prisma.users.findUniqueOrThrow({
+        where: { id },
+        select: { user_id: true },
+      });
+      // Login checks Keycloak, so the password has to change there too.
+      await this.keycloak.setUserPassword(user_id, updateUserDto.password);
       data.pass = await this.hasCode.hashPassword(updateUserDto.password);
     }
-    delete data.password;
-
-    delete data.images;
-
-    delete data.role;
-
-    delete data.email;
     const res = await this.prisma.users.update({
       where: { id },
       data,
@@ -106,6 +109,7 @@ export class UsersService {
     });
 
     await this.redisService.redis.del(RedisKeys.UserProfile(res.email));
+    await this.redisService.redis.del(RedisKeys.PortfolioDetail(id));
     await this.redisService.redis.del(RedisKeys.AllUser);
     return res;
   }

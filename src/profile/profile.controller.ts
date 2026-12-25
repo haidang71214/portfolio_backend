@@ -200,8 +200,15 @@ export class ProfileController {
   @Delete('skill/:id')
   @Authorization({ secured: true })
   @HttpCode(200)
-  async deleteSkill(@Param('id') id: string) {
-    const result = await this.profileService.deleteSkill(id);
+  async deleteSkill(
+    @Param('id') id: string,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const isAdmin = userData.user?.role === 'admin';
+    const result = await this.profileService.deleteSkill(
+      id,
+      isAdmin ? undefined : (userData.userId ?? ''),
+    );
     return new ResponseDto({
       data: result,
       message: 'Skill deleted successfully',
@@ -276,7 +283,7 @@ export class ProfileController {
         file,
         'image',
       );
-      dto.image = (await res_images).secure_url;
+      dto.image_url = res_images.secure_url;
     }
     const result = await this.profileService.upsertCertificateUser(
       userData.userId ?? '',
@@ -303,7 +310,7 @@ export class ProfileController {
         file,
         'image',
       );
-      dto.image = (await res_images).secure_url;
+      dto.image_url = res_images.secure_url;
     }
     const result = await this.profileService.upsertCertificateUser(
       userData.userId ?? '',
@@ -332,7 +339,7 @@ export class ProfileController {
         file,
         'image',
       );
-      dto.image = (await res_images).secure_url;
+      dto.image_url = res_images.secure_url;
     }
     const result = await this.profileService.upsertCertificateUser(id, dto);
     return new ResponseDto({
@@ -358,7 +365,7 @@ export class ProfileController {
         file,
         'image',
       );
-      dto.image = (await res_images).secure_url;
+      dto.image_url = res_images.secure_url;
     }
     const result = await this.profileService.upsertCertificateUser(id, dto);
     return new ResponseDto({

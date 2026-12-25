@@ -10,12 +10,13 @@ import {
 } from '@common/interfaces/index';
 
 export const UserData = createParamDecorator(
-  (_: unknown, ctx: ExecutionContext) => {
+  (options: { optional?: boolean } | undefined, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
 
     const userData = request[MetadataKeys.USER_DATA] as AuthorizeResponse;
 
     if (!userData) {
+      if (options?.optional) return undefined;
       throw new UnauthorizedException('User data not found');
     }
 

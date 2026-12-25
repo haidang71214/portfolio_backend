@@ -11,7 +11,7 @@ export const RedisKeys = {
   ProjectsByUserId: (userId: string) => `user:${userId}:project_list`,
 
   AllPortfolios: 'portfolio:all',
-  PortfolioDetail: (portfolioId: string) => `portfolio:detail:${portfolioId}`,
+  PortfolioDetail: (userId: string) => `portfolio:detail:${userId}`,
   PortfolioByUserId: (userId: string) => `user:${userId}:portfolio`,
 
   SkillsByUserId: (userId: string) => `user:${userId}:skills`,
