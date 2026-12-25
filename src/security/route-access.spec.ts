@@ -19,6 +19,8 @@ const PUBLIC_ROUTES = [
   'GET /economics/research/user/:userId',
   'GET /journalist/articles/:id',
   'GET /journalist/articles/user/:userId',
+  'GET /domains/ask',
+  'GET /domains/page/:host',
   'GET /site/address',
   'GET /site/festivals',
   'GET /profile/:id',

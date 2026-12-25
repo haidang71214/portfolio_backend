@@ -1,0 +1,24 @@
+# Đặt trước web khi đưa lên mạng. Caddy tự xin và tự gia hạn chứng chỉ HTTPS.
+# Thay denden.example bằng tên miền chính, api.denden.example bằng địa chỉ backend.
+{
+	on_demand_tls {
+		# Chỉ xin chứng chỉ cho tên miền mà chủ nhân đã xác nhận trong app
+		ask http://127.0.0.1:3000/domains/ask
+	}
+}
+
+api.denden.example {
+	reverse_proxy 127.0.0.1:3000
+}
+
+denden.example, www.denden.example {
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Tên miền riêng của người dùng gói Pro
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:8080
+}

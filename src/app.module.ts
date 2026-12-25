@@ -15,6 +15,7 @@ import { TemplatesModule } from './templates/templates.module';
 import { BuilderModule } from './builder/builder.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { SiteModule } from './site/site.module';
+import { ProModule } from './pro/pro.module';
 import { StatsModule } from './stats/stats.module';
 import { CONFIGURATION } from './configurations';
 
@@ -43,6 +44,7 @@ import { ProcessIdMiddleware } from '@common/middlewares/index';
     MonitoringModule,
     SiteModule,
     StatsModule,
+    ProModule,
   ],
   controllers: [AppController],
   providers: [

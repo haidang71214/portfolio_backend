@@ -17,6 +17,7 @@ import {
   slugFrom,
 } from './page-doc';
 import { prepareImage } from './image-file';
+import { isPro, servedDomain } from '../pro/plan';
 import { publicData, publicDoc } from './public-page';
 
 const EMPTY_PAGE: PageDoc = {
@@ -30,6 +31,11 @@ const asJson = (value: unknown) => value as Prisma.InputJsonValue;
 const isDuplicate = (error: unknown) =>
   (error as { code?: string })?.code === 'P2002';
 
+const WITH_PLAN = {
+  domain: true,
+  user: { select: { pro_until: true } },
+} satisfies Prisma.portfolio_pagesInclude;
+
 @Injectable()
 export class BuilderService {
   constructor(
@@ -41,6 +47,7 @@ export class BuilderService {
     const page =
       (await this.prisma.portfolio_pages.findUnique({
         where: { user_id: userId },
+        include: WITH_PLAN,
       })) ?? (await this.createPage(userId));
     return this.toEditorPage(page);
   }
@@ -58,12 +65,14 @@ export class BuilderService {
             slug: attempt === 0 ? base : `${base}-${suffix}`,
             draft: asJson(EMPTY_PAGE),
           },
+          include: WITH_PLAN,
         });
       } catch (error) {
         if (!isDuplicate(error)) throw error;
         // Two requests may open the first page at the same time
         const existing = await this.prisma.portfolio_pages.findUnique({
           where: { user_id: userId },
+          include: WITH_PLAN,
         });
         if (existing) return existing;
       }
@@ -136,6 +145,7 @@ export class BuilderService {
   async getPublicPage(slug: string) {
     const page = await this.prisma.portfolio_pages.findUnique({
       where: { slug: slug.toLowerCase() },
+      include: WITH_PLAN,
     });
     if (!page || !page.is_public || !page.published) {
       throw new NotFoundException('Portfolio này không tồn tại hoặc đang tắt');
@@ -145,6 +155,8 @@ export class BuilderService {
       slug: page.slug,
       publishedAt: page.published_at,
       countVisits: page.count_visits,
+      pro: isPro(page.user.pro_until),
+      domain: servedDomain(page.domain, page.user.pro_until),
       doc,
       data: publicData(await this.getPortfolioData(page.user_id), doc),
     };
@@ -338,12 +350,14 @@ export class BuilderService {
   }
 
   private toEditorPage(
-    page: Prisma.portfolio_pagesGetPayload<Record<string, never>>,
+    page: Prisma.portfolio_pagesGetPayload<{ include: typeof WITH_PLAN }>,
   ) {
     return {
       slug: page.slug,
       isPublic: page.is_public,
       countVisits: page.count_visits,
+      pro: isPro(page.user.pro_until),
+      domain: servedDomain(page.domain, page.user.pro_until),
       version: page.version,
       draft: page.draft,
       publishedAt: page.published_at,

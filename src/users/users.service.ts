@@ -83,7 +83,7 @@ export class UsersService {
     const cacheKey = RedisKeys.AllUser;
     return this.redisService.getOrSet(cacheKey, 3000, async () => {
       const userList = await this.prisma.users.findMany({
-        select: this.userSafeSelect,
+        select: { ...this.userSafeSelect, pro_until: true },
       });
       if (!userList) throw new NotFoundException('Yea, Not have user yet');
       return userList;

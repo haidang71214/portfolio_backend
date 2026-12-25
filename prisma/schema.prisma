@@ -105,6 +105,7 @@ model users {
   refresh_token   String?          @db.VarChar(1000)
   resetToken      String?          @db.VarChar(30)
   images_url      String?          @db.VarChar(500)
+  pro_until       DateTime?        // Gói Pro còn hạn tới lúc nào, trống là gói thường
   certificates    certificates[]
   experiences     experiences[]
   projects        projects[]
@@ -137,7 +138,20 @@ model portfolio_pages {
   updated_at   DateTime  @updatedAt
 
   counts       page_counts[]
+  domain       page_domains?
   user         users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+// The owner's own address for a page. Several people may claim a host, only one can prove it.
+model page_domains {
+  page_id       String    @id @db.VarChar(191)
+  host          String    @db.VarChar(191)
+  token         String    @db.VarChar(40) // Expected in a TXT record
+  verified_host String?   @unique @db.VarChar(191) // Same as host once proven
+  verified_at   DateTime?
+  created_at    DateTime  @default(now())
+
+  page portfolio_pages @relation(fields: [page_id], references: [id], onDelete: Cascade)
 }
 
 // Visitor numbers of a page, one running total per day. Nothing here says who visited.
