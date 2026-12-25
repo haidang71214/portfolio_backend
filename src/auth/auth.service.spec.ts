@@ -1,0 +1,96 @@
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import * as jwt from 'jsonwebtoken';
+import { AuthService } from './auth.service';
+
+const KEYCLOAK_ID = '6f1c1a52-9d5b-4c0e-8f43-0d6f3b1c2a77';
+const OLD_ID = '0b9f7a0e-3a1d-4f7c-9a55-3f2f1f0d9c11';
+const login = { username: 'old@x.io', password: 'secret1' };
+
+describe('AuthService with accounts made before Keycloak', () => {
+  const old = {
+    id: OLD_ID,
+    user_id: '',
+    email: 'old@x.io',
+    username: 'Old',
+    pass: 'hash of secret1',
+    resetToken: 'abc1234',
+  };
+  const tokens = {
+    access_token: jwt.sign({ sub: KEYCLOAK_ID }, 'test'),
+    refresh_token: 'refresh',
+  };
+  const users = {
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    update: jest.fn(),
+  };
+  const keycloak = {
+    exchangeUserToken: jest.fn(),
+    createUser: jest.fn(),
+    setUserPassword: jest.fn(),
+  };
+  const service = new AuthService(
+    { users } as any,
+    {} as any,
+    {
+      comparePassword: (password: string, hash: string) =>
+        Promise.resolve(hash === `hash of ${password}`),
+      hashPassword: (password: string) =>
+        Promise.resolve(`hash of ${password}`),
+    } as any,
+    { redis: { del: jest.fn() } } as any,
+    keycloak as any,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    users.findUnique.mockResolvedValue(old);
+    users.findFirst.mockResolvedValue(old);
+    users.update.mockResolvedValue(old);
+    keycloak.createUser.mockResolvedValue(KEYCLOAK_ID);
+    keycloak.exchangeUserToken
+      .mockRejectedValueOnce(new UnauthorizedException())
+      .mockResolvedValue(tokens);
+  });
+
+  it('adds the account to Keycloak on its first login', async () => {
+    await expect(service.login(login)).resolves.toMatchObject({
+      refreshToken: 'refresh',
+    });
+    expect(users.update).toHaveBeenCalledWith({
+      where: { id: OLD_ID },
+      data: { user_id: KEYCLOAK_ID },
+    });
+  });
+
+  it('refuses a wrong password', async () => {
+    await expect(
+      service.login({ ...login, password: 'guess' }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(keycloak.createUser).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back an account that was in Keycloak', async () => {
+    users.findUnique.mockResolvedValue({ ...old, user_id: KEYCLOAK_ID });
+    await expect(service.login(login)).rejects.toThrow(UnauthorizedException);
+    expect(keycloak.createUser).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Keycloak password when Keycloak knows the email', async () => {
+    keycloak.createUser.mockRejectedValue(new ConflictException());
+    await expect(service.login(login)).rejects.toThrow(UnauthorizedException);
+    expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it('adds the account to Keycloak when the password is reset', async () => {
+    await service.resetPassword({
+      email: old.email,
+      resetToken: old.resetToken,
+      newPassWord: 'secret2',
+    });
+    expect(keycloak.setUserPassword).not.toHaveBeenCalled();
+    expect(keycloak.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({ email: old.email, password: 'secret2' }),
+    );
+  });
+});

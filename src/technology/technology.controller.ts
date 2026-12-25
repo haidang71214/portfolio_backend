@@ -14,6 +14,8 @@ import { TechnologyService } from './technology.service';
 
 import { CreateProjectDto } from './dto/CreateProject';
 
+import { UpdateProjectDto } from './dto/UpdateProject';
+
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CloudUploadService } from '../shared/cloudinary.service';
 import { createAndUpdateImages } from './dto/create-technology.dto';
@@ -54,6 +56,51 @@ export class TechnologyController {
     return new ResponseDto({
       data: result,
       message: 'Project created successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Patch('project/:id')
+  @Authorization({ secured: true })
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('image'))
+  async updateProject(
+    @Param('id') id: string,
+    @Body() dto: UpdateProjectDto,
+    @UserData() userData: AuthorizedMetadata,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    delete dto.images_url;
+    if (file) {
+      const uploaded = await this.cloudynaryService.uploadImage(file, 'image');
+      dto.images_url = uploaded.secure_url;
+    }
+    const result = await this.technologyService.updateProject(
+      userData.userId ?? '',
+      id,
+      dto,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project updated successfully',
+      statusCode: 200,
+    });
+  }
+
+  @Delete('project/:id')
+  @Authorization({ secured: true })
+  @HttpCode(200)
+  async deleteProject(
+    @Param('id') id: string,
+    @UserData() userData: AuthorizedMetadata,
+  ) {
+    const result = await this.technologyService.deleteProject(
+      userData.userId ?? '',
+      id,
+    );
+    return new ResponseDto({
+      data: result,
+      message: 'Project deleted successfully',
       statusCode: 200,
     });
   }
@@ -117,6 +164,8 @@ export class TechnologyController {
     @UserData() userData: AuthorizedMetadata,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    // Link do người gửi tự điền có thể trỏ tới ảnh của người khác
+    delete updateTechnologyDto.images_url;
     if (file) {
       const res_images = await this.cloudynaryService.uploadImage(
         file,

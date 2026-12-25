@@ -6,9 +6,10 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
-import { v4 as uuidv4 } from 'uuid';
+import { isUUID } from 'class-validator';
 import * as jwt from 'jsonwebtoken';
 import { CreateRegisterDto } from './dto/RegisterDto';
 import { HashService } from '../hash/Hash.Service';
@@ -41,7 +42,13 @@ export class AuthService {
   };
 
   async login(data: LoginDto) {
-    const response = await this.keycloak.exchangeUserToken(data);
+    const response = await this.keycloak
+      .exchangeUserToken(data)
+      .catch(async (error) => {
+        if (!(error instanceof UnauthorizedException)) throw error;
+        if (!(await this.moveOldAccount(data))) throw error;
+        return this.keycloak.exchangeUserToken(data);
+      });
     // The token comes straight from Keycloak, so it only needs decoding here.
     const payload = jwt.decode(response.access_token) as jwt.JwtPayload;
     const user = await this.prisma.users.findFirst({
@@ -56,6 +63,44 @@ export class AuthService {
       refreshToken: response.refresh_token,
       user,
     };
+  }
+
+  // Accounts made before Keycloak hold their own id, or nothing, in user_id.
+  private isInKeycloak(user: { id: string; user_id: string }) {
+    return isUUID(user.user_id) && user.user_id !== user.id;
+  }
+
+  // Adds an account made before Keycloak to it, once its old password matches.
+  private async moveOldAccount({ username, password }: LoginDto) {
+    const user = await this.prisma.users.findUnique({
+      where: { email: username },
+    });
+    if (!user || this.isInKeycloak(user)) return false;
+    if (!(await this.hash.comparePassword(password, user.pass))) return false;
+    try {
+      await this.addToKeycloak(user, password);
+    } catch (error) {
+      // Keycloak already knows this email, so its own password is the right one.
+      if (error instanceof ConflictException) return false;
+      throw error;
+    }
+    return true;
+  }
+
+  private async addToKeycloak(
+    user: { id: string; email: string; username: string },
+    password: string,
+  ) {
+    const user_id = await this.keycloak.createUser({
+      email: user.email,
+      firstName: user.username,
+      lastName: user.username,
+      password,
+    });
+    await this.prisma.users.update({
+      where: { id: user.id },
+      data: { user_id },
+    });
   }
 
   async extendToken(refreshToken: string | undefined) {
@@ -88,7 +133,7 @@ export class AuthService {
     const findUser = await this.prisma.users.findUnique({ where: { email } });
     if (!findUser) throw new BadRequestException('Không tìm thấy user');
 
-    const resetKey = uuidv4().slice(0, 7);
+    const resetKey = randomUUID().slice(0, 7);
     const updated = await this.prisma.users.update({
       where: { id: findUser.id },
       data: { resetToken: resetKey },
@@ -105,7 +150,13 @@ export class AuthService {
   async resetPassword(reset: ResetPasswordDto) {
     const user = await this.prisma.users.findFirst({
       where: { email: reset.email },
-      select: { email: true, resetToken: true, id: true, user_id: true },
+      select: {
+        id: true,
+        user_id: true,
+        username: true,
+        email: true,
+        resetToken: true,
+      },
     });
     if (!user) throw new NotFoundException('Không tìm thấy user');
     if (user.email !== reset.email || user.resetToken !== reset.resetToken) {
@@ -113,7 +164,11 @@ export class AuthService {
     }
 
     // Login checks Keycloak, so the password has to change there too.
-    await this.keycloak.setUserPassword(user.user_id, reset.newPassWord);
+    if (this.isInKeycloak(user)) {
+      await this.keycloak.setUserPassword(user.user_id, reset.newPassWord);
+    } else {
+      await this.addToKeycloak(user, reset.newPassWord);
+    }
     const hashed = await this.hash.hashPassword(reset.newPassWord);
     const res = await this.prisma.users.update({
       where: { id: user.id },
