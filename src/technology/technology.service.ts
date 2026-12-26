@@ -12,13 +12,12 @@ import { CloudUploadService } from '../shared/cloudinary.service';
 import { CreateTechStackDto } from './dto/createTechStack';
 import { UpdateTechStackDto } from './dto/UpdateTechStack';
 import { RedisService } from '../redis/redis.service';
+import { toBoolean } from '../common/to-boolean';
 import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
 
 // Multipart bodies carry every value as a string
 const toNumber = (value: unknown) =>
   value === undefined || value === '' ? undefined : Number(value) || 0;
-const toBoolean = (value: unknown) =>
-  value === undefined ? undefined : value === true || value === 'true';
 const emptyToNull = (value?: string) => (value === '' ? null : value);
 
 @Injectable()
@@ -98,7 +97,7 @@ export class TechnologyService {
       await this.prisma.users.findFirstOrThrow({ where: { id } });
       const res = await this.prisma.projects.findMany({
         where: { user_id: id },
-        orderBy: { order_index: 'asc' },
+        orderBy: [{ order_index: 'asc' }, { created_at: 'desc' }],
         select: {
           id: true,
           title: true,
