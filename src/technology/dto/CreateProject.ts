@@ -1,6 +1,7 @@
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import { IsString, IsOptional, IsBoolean, IsNumber } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { toBoolean } from '../../common/to-boolean';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên dự án', example: 'Portfolio Website' })
@@ -36,7 +37,7 @@ export class CreateProjectDto {
   @ApiProperty({ description: 'Trạng thái hiển thị', required: false })
   @IsBoolean()
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
+  @Transform(({ value }) => toBoolean(value))
   is_active?: boolean;
 
   @ApiProperty({
