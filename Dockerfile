@@ -37,6 +37,9 @@
    COPY --from=builder /app/dist ./dist
    COPY --from=builder /app/prisma ./prisma
 
+   ENV NODE_ENV=production
+   USER node
+
    # Expose port (NestJS usually runs on 3000)
    EXPOSE 8080
 
