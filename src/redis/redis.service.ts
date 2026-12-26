@@ -1,6 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { CONFIGURATION } from '../configurations';
+import { RedisKeys } from '../../libs/utils/src/lib/redis-key.until';
+
+// Longer than any access token lives
+const ENDED_SECONDS = 24 * 60 * 60;
+const CLOCK_SLACK_SECONDS = 5;
 
 /** While Redis is down, reads find nothing and writes are skipped. */
 function lenient(client: Redis): Redis {
@@ -48,6 +53,28 @@ export class RedisService implements OnModuleDestroy {
 
   onModuleDestroy() {
     this.redis.disconnect();
+  }
+
+  /** Access tokens outlive a logout by minutes, so the guard asks for this. */
+  async endSession(sessionId: string) {
+    await this.redis.set(
+      RedisKeys.EndedSession(sessionId),
+      '1',
+      'EX',
+      ENDED_SECONDS,
+    );
+  }
+
+  /** Refuses every access token this person was given before now. */
+  async endAllSessions(keycloakId: string) {
+    // Keycloak may run on another machine whose clock is slightly behind
+    const from = Math.floor(Date.now() / 1000) - CLOCK_SLACK_SECONDS;
+    await this.redis.set(
+      RedisKeys.TokensFrom(keycloakId),
+      String(from),
+      'EX',
+      ENDED_SECONDS,
+    );
   }
 
   async getOrSet<T>(

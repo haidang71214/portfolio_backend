@@ -4,7 +4,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { CONFIGURATION } from './configurations';
 import { ProService } from './pro/pro.service';
@@ -15,6 +15,11 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Plain text in a terminal, one JSON object per line when written to a file
     logger: new ConsoleLogger({ json: !process.stdout.isTTY }),
+  });
+  app.disable('x-powered-by');
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
   });
   // A page with hand-drawn components goes past the default 100kb
   app.useBodyParser('json', { limit: '1mb' });
@@ -59,18 +64,21 @@ async function bootstrap() {
     );
   });
 
-  const config = new DocumentBuilder()
-    .setTitle('Portfolio Backend API')
-    .setDescription('Danh sách API cho hệ thống backend')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('swagger', app, document);
-
   const port = CONFIGURATION.APP_CONFIG.PORT;
-  Logger.log('Swagger on http://localhost:' + port + '/swagger');
+  // The list of every API is for whoever builds the site, not for visitors
+  if (CONFIGURATION.IS_DEV) {
+    const config = new DocumentBuilder()
+      .setTitle('Portfolio Backend API')
+      .setDescription('Danh sách API cho hệ thống backend')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('swagger', app, document);
+    Logger.log('Swagger on http://localhost:' + port + '/swagger');
+  }
+
   await app.listen(port);
 }
 bootstrap();

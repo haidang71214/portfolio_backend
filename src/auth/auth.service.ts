@@ -121,7 +121,8 @@ export class AuthService {
     };
   }
 
-  async LogoutService(id: string, refreshToken?: string) {
+  async LogoutService(id: string, refreshToken?: string, sessionId?: string) {
+    if (sessionId) await this.redisService.endSession(sessionId);
     if (refreshToken) {
       await this.keycloak.revokeUserSession(refreshToken).catch((error) => {
         this.logger.warn(`Keycloak logout failed: ${error.message}`);
@@ -193,6 +194,7 @@ export class AuthService {
     // Login checks Keycloak, so the password has to change there too.
     if (this.isInKeycloak(user)) {
       await this.keycloak.setUserPassword(user.user_id, reset.newPassWord);
+      await this.redisService.endAllSessions(user.user_id);
     } else {
       await this.addToKeycloak(user, reset.newPassWord);
     }

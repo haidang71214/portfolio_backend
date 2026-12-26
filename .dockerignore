@@ -7,3 +7,8 @@ npm-debug.log
 README.md
 *.md
 test/
+.env.*
+keys
+docker
+out
+*.log

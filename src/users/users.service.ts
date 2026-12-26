@@ -118,6 +118,7 @@ export class UsersService {
       });
       // Login checks Keycloak, so the password has to change there too.
       await this.keycloak.setUserPassword(user_id, updateUserDto.password);
+      await this.redisService.endAllSessions(user_id);
       data.pass = await this.hasCode.hashPassword(updateUserDto.password);
     }
     const res = await this.prisma.users.update({

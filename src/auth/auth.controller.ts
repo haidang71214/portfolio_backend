@@ -27,6 +27,13 @@ import { LoginDto } from './dto/LoginDto';
 const REFRESH_COOKIE = 'refreshToken';
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
+// Browsers name the page they are on, so a site on https needs no extra setting
+const cookieRules = (req: Request) => ({
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: req.secure || !!req.headers.origin?.startsWith('https://'),
+});
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -34,9 +41,9 @@ export class AuthController {
     private readonly cloudynaryService: CloudUploadService,
   ) {}
 
-  private setRefreshCookie(res: Response, refreshToken: string) {
+  private setRefreshCookie(req: Request, res: Response, refreshToken: string) {
     res.cookie(REFRESH_COOKIE, refreshToken, {
-      httpOnly: true,
+      ...cookieRules(req),
       maxAge: REFRESH_COOKIE_MAX_AGE,
     });
   }
@@ -44,9 +51,14 @@ export class AuthController {
   @Post('login')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(200)
-  async Login(@Res() res: Response, @Body() body: LoginDto) {
-    const response = await this.authService.login(body);
-    this.setRefreshCookie(res, response.refreshToken);
+  async Login(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Body() body: LoginDto,
+  ) {
+    // The refresh token stays in the cookie, out of reach of page scripts
+    const { refreshToken, ...response } = await this.authService.login(body);
+    this.setRefreshCookie(req, res, refreshToken);
 
     return res.status(200).json(
       new ResponseDto({
@@ -65,7 +77,7 @@ export class AuthController {
     const { accessToken, refreshToken } = await this.authService.extendToken(
       req.cookies?.[REFRESH_COOKIE],
     );
-    this.setRefreshCookie(res, refreshToken);
+    this.setRefreshCookie(req, res, refreshToken);
     return new ResponseDto({
       data: { accessToken },
       message: 'Token refreshed successfully',
@@ -136,8 +148,9 @@ export class AuthController {
     const result = await this.authService.LogoutService(
       userData.userId ?? '',
       req.cookies?.[REFRESH_COOKIE],
+      userData.jwt?.sid,
     );
-    res.clearCookie(REFRESH_COOKIE, { httpOnly: true });
+    res.clearCookie(REFRESH_COOKIE, cookieRules(req));
     return new ResponseDto({
       data: result,
       message: 'Logged out successfully',

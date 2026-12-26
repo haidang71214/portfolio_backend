@@ -14,6 +14,7 @@ import * as jwt from 'jsonwebtoken';
 import { JwksClient, SigningKeyNotFoundError } from 'jwks-rsa';
 import type { Redis } from 'ioredis';
 import { MetadataKeys, REDIS_PROVIDER } from '@common/constant/index';
+import { RedisKeys } from '../../../utils/src/lib/redis-key.until';
 import { PrismaService } from '../../../../src/prisma/prisma.service';
 import {
   AuthorizedMetadata,
@@ -77,6 +78,7 @@ export class UserGuard implements CanActivate, OnModuleInit {
       const cached = await this.redis.get(cacheKey);
       if (cached) {
         const cachedData = JSON.parse(cached) as AuthorizeResponse;
+        await this.assertNotEnded(cachedData.metadata?.jwt);
         request[MetadataKeys.USER_DATA] = cachedData;
         request.user = {
           userId: cachedData.metadata?.userId,
@@ -107,6 +109,8 @@ export class UserGuard implements CanActivate, OnModuleInit {
       ) {
         throw new UnauthorizedException('Token is not for this app');
       }
+
+      await this.assertNotEnded(payload);
 
       // Query local database for user information
       const user = await this.prisma.users.findFirst({
@@ -165,6 +169,18 @@ export class UserGuard implements CanActivate, OnModuleInit {
         throw new UnauthorizedException(error.message);
       }
       throw error;
+    }
+  }
+
+  // Logging out or changing the password ends access tokens before they expire
+  private async assertNotEnded(payload?: jwt.JwtPayload) {
+    if (!payload?.sub) return;
+    const [ended, from] = await Promise.all([
+      payload.sid && this.redis.get(RedisKeys.EndedSession(payload.sid)),
+      this.redis.get(RedisKeys.TokensFrom(payload.sub)),
+    ]);
+    if (ended || (from && (payload.iat ?? 0) < Number(from))) {
+      throw new UnauthorizedException('Session has ended');
     }
   }
 

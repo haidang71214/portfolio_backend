@@ -5,6 +5,8 @@ export const RedisKeys = {
   UserProfile: (userId: string) => `user:profile:${userId}`,
 
   ResetCode: (userId: string) => `user:reset_code:${userId}`,
+  EndedSession: (sessionId: string) => `user:ended_session:${sessionId}`,
+  TokensFrom: (keycloakId: string) => `user:tokens_from:${keycloakId}`,
   ResetTries: (userId: string) => `user:reset_tries:${userId}`,
 
   AllTechStacks: 'tech_stack:all',

@@ -20,7 +20,10 @@ describe('UsersService', () => {
   const service = new UsersService(
     prisma as any,
     { hashPassword: () => Promise.resolve('hashed') } as any,
-    { redis: { del: jest.fn(), set: jest.fn() } } as any,
+    {
+      redis: { del: jest.fn(), set: jest.fn() },
+      endAllSessions: jest.fn(),
+    } as any,
     keycloak as any,
   );
 

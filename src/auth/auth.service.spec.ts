@@ -31,6 +31,7 @@ describe('AuthService with accounts made before Keycloak', () => {
     deleteUser: jest.fn(),
   };
   const mail = { sendMail: jest.fn() };
+  const endAllSessions = jest.fn();
   const redis = {
     get: jest.fn(),
     set: jest.fn(),
@@ -46,7 +47,7 @@ describe('AuthService with accounts made before Keycloak', () => {
       hashPassword: (password: string) =>
         Promise.resolve(`hash of ${password}`),
     } as any,
-    { redis } as any,
+    { redis, endAllSessions } as any,
     keycloak as any,
   );
 
